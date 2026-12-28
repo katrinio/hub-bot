@@ -24,10 +24,10 @@ async def test_create_bot() -> None:
         # Verify set_my_commands was called to register public commands
         mock_bot_instance.set_my_commands.assert_called_once()
         commands = mock_bot_instance.set_my_commands.call_args[1]["commands"]
-        assert len(commands) == 5
+        assert len(commands) == 4
         command_names = {cmd.command for cmd in commands}
         assert "start" in command_names
-        assert "devices" in command_names
+        assert "devices" not in command_names
         assert "stats" in command_names
         assert "announcements" in command_names
         assert "broadcast" in command_names
