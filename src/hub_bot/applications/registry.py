@@ -10,7 +10,7 @@ class HubApp:
     emoji: str
     description: str
     planned_features: tuple[str, ...] = ()
-    auth_path: str | None = None
+    entry_path: str | None = None
 
 
 APPS = (
@@ -24,7 +24,7 @@ APPS = (
             "удаление всех данных пользователя (сброс профиля)",
             "небольшие UI/UX-полировки по мере использования",
         ),
-        auth_path="auth/hub",
+        entry_path="login",
     ),
 )
 

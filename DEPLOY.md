@@ -10,7 +10,6 @@
    ADMIN_TELEGRAM_ID=<your_telegram_id>
    APP_TIMEZONE=Europe/Belgrade
    POSTBOX_URL=<your_url>
-   HUB_AUTH_SECRET=<your_secret>
    ```
 
 2. `.env` should be in `.gitignore` (secrets!)
@@ -88,7 +87,6 @@ docker compose up -d
 | `ADMIN_TELEGRAM_ID` | ❌ No | — | Numeric only; /stats unavailable if not set |
 | `APP_TIMEZONE` | ❌ No | `Europe/Belgrade` | For "today" calculation in stats |
 | `POSTBOX_URL` | ❌ No | — | App integration URL |
-| `HUB_AUTH_SECRET` | ✅ Yes | — | For Postbox auth tokens |
 
 ## Deployment Checklist
 

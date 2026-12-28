@@ -28,7 +28,7 @@
 ## Postbox Integration
 
 - [x] Определить URL/endpoint для открытия Postbox из Hub
-  - Использует `POSTBOX_URL` config + `/auth/hub?token=<JWT>`
+  - Использует `POSTBOX_URL` config + `/login`
 - [x] Передавать подтверждённую Telegram identity через signed payload
   - JWT with `sub=telegram_user_id`, `aud=postbox`, `iss=the-hub-bot`, 5 min TTL
 - [x] Показывать URL button для входа в Postbox

@@ -107,7 +107,7 @@ The Hub Bot (знает telegram_user_id)
 ```
 Telegram user запрашивает /postbox из Hub
       ↓
-Hub генерирует signed handoff payload
+Hub opens the application's own login page
       ↓
 Hub открывает Postbox с payload в URL (или другим способом)
       ↓

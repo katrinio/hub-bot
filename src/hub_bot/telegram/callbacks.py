@@ -9,10 +9,6 @@ class HomeCallback(CallbackData, prefix="hub"):
     action: str = "home"
 
 
-class PostboxRefreshCallback(CallbackData, prefix="hub"):
-    action: str = "postbox_refresh"
-
-
 class FeedbackCallback(CallbackData, prefix="hub"):
     action: str = "feedback"
     app: str
