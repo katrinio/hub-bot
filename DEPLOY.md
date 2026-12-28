@@ -9,7 +9,6 @@
    DATABASE_URL=sqlite+aiosqlite:///./data/hub.db
    ADMIN_TELEGRAM_ID=<your_telegram_id>
    APP_TIMEZONE=Europe/Belgrade
-   POSTBOX_URL=<your_url>
    ```
 
 2. `.env` should be in `.gitignore` (secrets!)
@@ -86,7 +85,6 @@ docker compose up -d
 | `DATABASE_URL` | ✅ Yes | — | SQLite path inside container: `sqlite+aiosqlite:///./data/hub.db` |
 | `ADMIN_TELEGRAM_ID` | ❌ No | — | Numeric only; /stats unavailable if not set |
 | `APP_TIMEZONE` | ❌ No | `Europe/Belgrade` | For "today" calculation in stats |
-| `POSTBOX_URL` | ❌ No | — | App integration URL |
 
 ## Deployment Checklist
 

@@ -3,28 +3,27 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class HubApp:
-    """An independent application registered in The Hub."""
+    """An independent application listed in The Hub."""
 
     slug: str
     title: str
     emoji: str
-    description: str
-    planned_features: tuple[str, ...] = ()
-    entry_path: str | None = None
+    url: str
+    about: str
 
 
+# A new project is one more entry here: it gets its own row of link + about buttons.
 APPS = (
     HubApp(
         slug="postbox",
         title="Postbox",
         emoji="📦",
-        description="Трекер обычной почты и отправлений.",
-        planned_features=(
-            "удаление записи из журнала",
-            "удаление всех данных пользователя (сброс профиля)",
-            "небольшие UI/UX-полировки по мере использования",
+        url="https://postbox.finpipe.net/",
+        about=(
+            "Маленький трекер бумажной почты ✉️\n\n"
+            "Записываешь, какие письма ушли и какие пришли, а Postbox считает, "
+            "сколько каждое было в пути. Войти можно через Telegram или Google."
         ),
-        entry_path="login",
     ),
 )
 

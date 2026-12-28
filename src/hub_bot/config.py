@@ -18,12 +18,6 @@ def get_bot_token() -> str:
     return token
 
 
-def get_postbox_url() -> str | None:
-    """Read and normalize the Postbox URL, if configured."""
-    url = os.environ.get("POSTBOX_URL", "").strip()
-    return url.rstrip("/") if url else None
-
-
 def get_admin_telegram_id() -> int | None:
     """Return the configured administrator ID, or None when unavailable."""
     admin_id = os.environ.get("ADMIN_TELEGRAM_ID", "").strip()

@@ -9,6 +9,10 @@ class HomeCallback(CallbackData, prefix="hub"):
     action: str = "home"
 
 
+class ProjectsCallback(CallbackData, prefix="projects"):
+    pass
+
+
 class FeedbackCallback(CallbackData, prefix="hub"):
     action: str = "feedback"
     app: str

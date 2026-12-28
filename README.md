@@ -14,11 +14,10 @@ The Hub
 
 ## Функции Hub Bot
 
-**The Hub Bot** выполняет три функции:
+**The Hub Bot** выполняет две функции:
 
 1. **Launcher приложений** — `/start` команда, меню, routing пользователя
-2. **Authentication handoff** — безопасная передача подтверждённой Telegram identity приложению через подписанный JWT
-3. **Beta-витрина** — краткое описание приложений и публичный roadmap фич
+2. **Витрина** — «Доступные проекты»: ссылка на каждый проект и короткое «О проекте». Вход в приложения они делают сами
 
 На текущем этапе витрина содержит только metadata без подписок на обновления (см. будущие фичи в [docs/auth.md](docs/auth.md)).
 
@@ -112,5 +111,5 @@ poetry run mypy src
 ## Документация
 
 - [docs/architecture.md](docs/architecture.md) — архитектурные принципы
-- [docs/auth.md](docs/auth.md) — концепция authentication handoff
+- [docs/auth.md](docs/auth.md) — навигация и вход в приложения
 - [docs/mvp.md](docs/mvp.md) — план первого MVP

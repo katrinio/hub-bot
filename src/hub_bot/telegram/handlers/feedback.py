@@ -6,15 +6,15 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InaccessibleMessage, Message
 from sqlalchemy.exc import SQLAlchemyError
 
-from hub_bot.applications.registry import HubApp, get_app
-from hub_bot.config import get_admin_telegram_id, get_postbox_url
+from hub_bot.applications.registry import get_app
+from hub_bot.config import get_admin_telegram_id
 from hub_bot.db.connection import get_session
 from hub_bot.db.repositories import FeedbackRepository
 from hub_bot.telegram.callbacks import FeedbackCallback, FeedbackCancelCallback
 from hub_bot.telegram.keyboards import (
-    build_app_keyboard,
-    build_app_menu,
+    build_about_keyboard,
     build_feedback_form_keyboard,
+    build_home_keyboard,
 )
 from hub_bot.telegram.states import FeedbackForm
 from hub_bot.telegram.texts import HOME_TEXT
@@ -25,13 +25,6 @@ router = Router(name=__name__)
 MAX_FEEDBACK_LENGTH = 2000
 
 
-def _build_return_keyboard(app: HubApp):  # type: ignore[no-untyped-def]
-    """Return to the app's regular navigation link."""
-    postbox_url = get_postbox_url()
-    app_url = f"{postbox_url}/{app.entry_path}" if postbox_url and app.entry_path else None
-    return build_app_keyboard(app, app_url)
-
-
 @router.callback_query(FeedbackCallback.filter())
 async def feedback_handler(query: CallbackQuery, callback_data: FeedbackCallback, state: FSMContext) -> None:
     await query.answer()
@@ -40,7 +33,7 @@ async def feedback_handler(query: CallbackQuery, callback_data: FeedbackCallback
 
     app = get_app(callback_data.app)
     if not app:
-        await query.message.edit_text(HOME_TEXT, reply_markup=build_app_menu())
+        await query.message.edit_text(HOME_TEXT, reply_markup=build_home_keyboard())
         return
 
     await state.set_state(FeedbackForm.waiting_for_feedback)
@@ -65,13 +58,12 @@ async def feedback_cancel_command_handler(message: Message, state: FSMContext) -
     await message.answer("Отмена ✓")
     app = get_app(str(app_slug)) if app_slug else None
     if not app:
-        await message.answer(HOME_TEXT, reply_markup=build_app_menu())
+        await message.answer(HOME_TEXT, reply_markup=build_home_keyboard())
         return
 
-    keyboard = _build_return_keyboard(app)
     await message.answer(
-        f"{render_app_screen(app)}\n\nОткрыть страницу входа?",
-        reply_markup=keyboard,
+        render_app_screen(app),
+        reply_markup=build_about_keyboard(app),
     )
 
 
@@ -136,10 +128,9 @@ async def feedback_form_handler(message: Message, state: FSMContext, bot: Bot) -
 
     await message.reply(f"Спасибо! Получил обратную связь по {app.title} 🙌")
     await state.clear()
-    keyboard = _build_return_keyboard(app)
     await message.answer(
-        f"{render_app_screen(app)}\n\nВернёмся к приложению?",
-        reply_markup=keyboard,
+        render_app_screen(app),
+        reply_markup=build_about_keyboard(app),
     )
 
 
@@ -153,11 +144,10 @@ async def feedback_cancel_handler(query: CallbackQuery, state: FSMContext) -> No
     await state.clear()
     app = get_app(str(app_slug)) if app_slug else None
     if not app:
-        await query.message.edit_text(HOME_TEXT, reply_markup=build_app_menu())
+        await query.message.edit_text(HOME_TEXT, reply_markup=build_home_keyboard())
         return
 
-    keyboard = _build_return_keyboard(app)
     await query.message.edit_text(
-        f"{render_app_screen(app)}\n\nОткрыть страницу входа?",
-        reply_markup=keyboard,
+        render_app_screen(app),
+        reply_markup=build_about_keyboard(app),
     )
