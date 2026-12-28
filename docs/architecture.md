@@ -6,10 +6,8 @@
 src/
 ├── hub_bot/                       # Telegram Hub и его прикладные сценарии
 │   ├── config.py                  # настройки из environment
-│   ├── applications/              # реестр приложений и JWT handoff
-│   │   ├── registry.py
-│   │   ├── tokens.py
-│   │   └── handoff.py
+│   ├── applications/              # реестр проектов: ссылка и «О проекте»
+│   │   └── registry.py
 │   ├── devices/                   # кеш и throttling для /devices
 │   │   └── catalog.py
 │   ├── db/                        # ORM, сессии и репозитории
@@ -62,7 +60,7 @@ independent application
 
 - **живёт отдельно** — собственный репозиторий, собственный deployment
 - **имеет собственное хранилище** — отдельная БД, отдельный Redis, собственные таблицы
-- **самостоятельно авторизует пользователя** после проверки handoff от Hub
+- **самостоятельно авторизует пользователя** (Hub только даёт ссылку)
 - **не импортирует код Hub Bot** — никакие импорты из `hub_bot` пакета
 - **не зависит от БД Hub Bot** — Hub не имеет общей БД с приложениями
 
@@ -107,7 +105,7 @@ The Hub Bot (знает telegram_user_id)
 ```
 Telegram user запрашивает /postbox из Hub
       ↓
-Hub генерирует signed handoff payload
+Hub opens the application's own login page
       ↓
 Hub открывает Postbox с payload в URL (или другим способом)
       ↓

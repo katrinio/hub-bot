@@ -18,25 +18,6 @@ def get_bot_token() -> str:
     return token
 
 
-def get_auth_secret() -> str:
-    """Read the secret used to sign application handoff tokens."""
-    secret = os.environ.get("HUB_AUTH_SECRET", "").strip()
-    if not secret:
-        msg = (
-            "HUB_AUTH_SECRET not found. Add it to .env file or set as environment variable:\n"
-            "  export HUB_AUTH_SECRET=your_secret_key_here\n"
-            "  poetry run python -m hub_bot"
-        )
-        raise ValueError(msg)
-    return secret
-
-
-def get_postbox_url() -> str | None:
-    """Read and normalize the Postbox URL, if configured."""
-    url = os.environ.get("POSTBOX_URL", "").strip()
-    return url.rstrip("/") if url else None
-
-
 def get_admin_telegram_id() -> int | None:
     """Return the configured administrator ID, or None when unavailable."""
     admin_id = os.environ.get("ADMIN_TELEGRAM_ID", "").strip()

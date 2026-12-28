@@ -2,25 +2,19 @@ from hub_bot.applications.registry import APPS, get_app
 
 
 def test_postbox_registered() -> None:
-    """Test that Postbox is registered in APPS."""
-    assert len(APPS) > 0
-    postbox = next((app for app in APPS if app.slug == "postbox"), None)
+    postbox = get_app("postbox")
     assert postbox is not None
+    assert postbox in APPS
     assert postbox.title == "Postbox"
     assert postbox.emoji == "📦"
-    assert postbox.auth_path == "auth/hub"
-
-
-def test_get_app_postbox() -> None:
-    """Test that Postbox can be retrieved by slug."""
-    app = get_app("postbox")
-    assert app is not None
-    assert app.slug == "postbox"
-    assert app.title == "Postbox"
-    assert app.emoji == "📦"
+    assert postbox.url == "https://postbox.finpipe.net/"
+    assert postbox.about
 
 
 def test_get_app_nonexistent() -> None:
-    """Test that get_app returns None for nonexistent app."""
-    app = get_app("nonexistent")
-    assert app is None
+    assert get_app("nonexistent") is None
+
+
+def test_app_slugs_are_unique() -> None:
+    slugs = [app.slug for app in APPS]
+    assert len(slugs) == len(set(slugs))

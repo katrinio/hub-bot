@@ -30,21 +30,15 @@ def mock_feedback_db() -> MagicMock:
         yield {"get_session": mock_get_session, "create": mock_create, "feedback": mock_feedback}
 
 
-@pytest.mark.asyncio
-async def test_feedback_button_appears_in_app_keyboard() -> None:
-    """Test that HubApp supports feedback button."""
-    from hub_bot.telegram.keyboards import build_postbox_auth_keyboard
+def test_feedback_button_appears_on_about_screen() -> None:
+    """The about screen offers feedback for its project."""
+    from hub_bot.applications.registry import get_app
+    from hub_bot.telegram.keyboards import build_about_keyboard
 
-    keyboard = build_postbox_auth_keyboard("https://test.com/auth?token=xyz")
-    buttons = keyboard.inline_keyboard
-
-    # Should have: open, refresh, feedback, back
-    assert len(buttons) == 4
-
-    # Feedback button should be third
-    feedback_button = buttons[2][0]
-    assert "💬" in feedback_button.text
-    assert "Обратная связь" in feedback_button.text
+    app = get_app("postbox")
+    assert app is not None
+    texts = [row[0].text for row in build_about_keyboard(app).inline_keyboard]
+    assert "💬 Обратная связь" in texts
 
 
 @pytest.mark.asyncio
@@ -169,11 +163,6 @@ async def test_feedback_form_accepts_text_message() -> None:
                 "hub_bot.telegram.handlers.feedback.FeedbackRepository.create",
                 new_callable=AsyncMock,
                 return_value=mock_feedback,
-            ),
-            patch(
-                "hub_bot.telegram.handlers.feedback.build_auth_url_for_user",
-                new_callable=AsyncMock,
-                return_value="https://auth.url",
             ),
         ):
             await feedback_form_handler(message, state, bot)
@@ -308,11 +297,6 @@ async def test_feedback_admin_message_includes_user_id() -> None:
                 new_callable=AsyncMock,
                 return_value=mock_feedback,
             ),
-            patch(
-                "hub_bot.telegram.handlers.feedback.build_auth_url_for_user",
-                new_callable=AsyncMock,
-                return_value="https://auth.url",
-            ),
         ):
             await feedback_form_handler(message, state, bot)
 
@@ -354,11 +338,6 @@ async def test_feedback_admin_message_includes_username_if_exists() -> None:
                 "hub_bot.telegram.handlers.feedback.FeedbackRepository.create",
                 new_callable=AsyncMock,
                 return_value=mock_feedback,
-            ),
-            patch(
-                "hub_bot.telegram.handlers.feedback.build_auth_url_for_user",
-                new_callable=AsyncMock,
-                return_value="https://auth.url",
             ),
         ):
             await feedback_form_handler(message, state, bot)
@@ -478,11 +457,6 @@ async def test_feedback_success_shows_app_screen() -> None:
                 new_callable=AsyncMock,
                 return_value=mock_feedback,
             ),
-            patch(
-                "hub_bot.telegram.handlers.feedback.build_auth_url_for_user",
-                new_callable=AsyncMock,
-                return_value="https://auth.url",
-            ),
         ):
             await feedback_form_handler(message, state, bot)
 
@@ -531,11 +505,6 @@ async def test_feedback_delivery_failure_shown_to_user() -> None:
                 "hub_bot.telegram.handlers.feedback.FeedbackRepository.create",
                 new_callable=AsyncMock,
                 return_value=mock_feedback,
-            ),
-            patch(
-                "hub_bot.telegram.handlers.feedback.build_auth_url_for_user",
-                new_callable=AsyncMock,
-                return_value="https://auth.url",
             ),
         ):
             await feedback_form_handler(message, state, bot)

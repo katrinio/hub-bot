@@ -9,8 +9,8 @@ class HomeCallback(CallbackData, prefix="hub"):
     action: str = "home"
 
 
-class PostboxRefreshCallback(CallbackData, prefix="hub"):
-    action: str = "postbox_refresh"
+class ProjectsCallback(CallbackData, prefix="projects"):
+    pass
 
 
 class FeedbackCallback(CallbackData, prefix="hub"):

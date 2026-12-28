@@ -48,8 +48,6 @@ On the target VPS:
 
 2. **Production secrets:**
    - `TELEGRAM_BOT_TOKEN` (from @BotFather)
-   - `HUB_AUTH_SECRET` (32-byte hex from `openssl rand -hex 32`)
-   - `POSTBOX_URL` (e.g., https://postbox.finpipe.net)
 
 3. **Access to repository** (git clone)
 
@@ -67,33 +65,6 @@ Example: 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11
 ```
 
 **Do NOT share or commit this token.**
-
-### HUB_AUTH_SECRET
-
-Shared secret for signing JWT tokens between Hub Bot and Postbox.
-
-```bash
-# Generate a new random secret:
-openssl rand -hex 32
-```
-
-**Critical:** This value must be **identical** in:
-- The Hub Bot (`.env`)
-- Postbox deployment
-
-**Do NOT regenerate this during updates** unless rotating all secrets.
-
-### POSTBOX_URL
-
-Public URL where Postbox is deployed.
-
-```
-Examples:
-  https://postbox.finpipe.net
-  https://postbox.example.com
-```
-
-Used to generate auth URLs for users (not hardcoded).
 
 ### ADMIN_TELEGRAM_ID
 
@@ -170,8 +141,6 @@ nano .env
 Fill in:
 ```
 TELEGRAM_BOT_TOKEN=<your-bot-token>
-HUB_AUTH_SECRET=<32-byte-hex-secret>
-POSTBOX_URL=https://postbox.finpipe.net
 ADMIN_TELEGRAM_ID=<your-user-id>  # Admin notifications, feedback, and statistics
 ```
 
@@ -293,7 +262,7 @@ docker image prune -f
 The deploy intentionally does not run `docker compose down`, does not run `git clean`, does not scale the service, and does not start another bot instance in CI.
 Compose only reads `.env` and does not mount it into the container. Watcher state is stored under
 `data/watcher`, which is gitignored and bind-mounted into `/app/data`; normal deploys do not overwrite it.
-GitHub Actions passes only SSH connection secrets and never passes or prints application secrets such as `TELEGRAM_BOT_TOKEN`, `HUB_AUTH_SECRET`, or `POSTBOX_URL`.
+GitHub Actions passes only SSH connection secrets and never passes or prints application secrets such as `TELEGRAM_BOT_TOKEN`.
 
 The workflow uses:
 
@@ -414,7 +383,6 @@ docker compose logs hub-bot
 
 Verified in code:
 - ✓ `TELEGRAM_BOT_TOKEN` — never logged
-- ✓ `HUB_AUTH_SECRET` — never logged
 - ✓ JWT tokens — never logged
 - ✓ Full Postbox auth URLs — never logged (only error types)
 
@@ -590,56 +558,11 @@ Telegram only allows one polling connection per bot. If multiple instances poll:
 
 ---
 
-## Shared Secret: HUB_AUTH_SECRET
+## Postbox Navigation
 
-### Requirement
-
-Hub Bot and Postbox **must share the same `HUB_AUTH_SECRET`**.
-
-If they differ:
-- Hub Bot generates tokens with one secret
-- Postbox tries to verify with different secret
-- Verification fails: "Invalid signature"
-
-### Setup
-
-**First time:**
-```bash
-# Generate ONE secret
-SECRET=$(openssl rand -hex 32)
-echo $SECRET  # Note it
-
-# Set in Hub Bot
-echo "HUB_AUTH_SECRET=$SECRET" >> .env
-
-# Set in Postbox
-# (Postbox also has HUB_AUTH_SECRET in its .env)
-```
-
-**Never change during operation** unless rotating all tokens (rare).
-
-### Verification
-
-After deployment, test auth flow end-to-end:
-
-1. Click Postbox button in Hub Bot
-2. Open Postbox link
-3. Check Postbox logs: no "Invalid signature" errors
-4. User should be logged in
-
-If you see in Postbox logs:
-```
-InvalidSignature: Signature verification failed
-```
-
-Then `HUB_AUTH_SECRET` values don't match. Fix it:
-```bash
-# Update Hub Bot secret
-sed -i 's/HUB_AUTH_SECRET=.*/HUB_AUTH_SECRET=<correct-secret>/' .env
-
-# Restart
-docker compose restart hub-bot
-```
+The Hub Bot only links to Postbox (`https://postbox.finpipe.net/`); the URL lives in
+`src/hub_bot/applications/registry.py`. Sign-in through Google or Telegram, registration limits, and invitations are managed by Postbox.
+The Hub Bot does not need Postbox OAuth credentials or a shared signing secret.
 
 ---
 
@@ -668,25 +591,21 @@ After deployment, run this checklist to verify everything works:
    ```
 
 3. **Open Telegram, send /start**
-   - Expected: See "The Hub" menu with apps
+   - Expected: "The Hub" and a "Доступные проекты" button
 
-4. **Click "📦 Postbox" button**
-   - Expected: See "Всё готово. Ссылка для входа действует 5 минут."
-   - Button: "Открыть Postbox ↗" (with valid URL)
-   - Button: "← The Hub"
+4. **Click "Доступные проекты"**
+   - Expected: one row per project: "📦 Postbox" and "О проекте"
+   - Last row: "← The Hub"
 
-5. **Click "Открыть Postbox ↗" button**
-   - Browser opens auth URL
-   - URL format: `https://postbox.finpipe.net/auth/hub?token=...`
-   - **Token should NOT be visible after redirect** (URL should show just `/`)
+5. **Click "О проекте"**
+   - Expected: a short description, "Открыть Postbox ↗", "💬 Обратная связь", "← Проекты"
 
-6. **Postbox login succeeds**
-   - You see Postbox home screen
-   - User is authenticated (verified)
+6. **Click "📦 Postbox"**
+   - Browser opens https://postbox.finpipe.net/
+   - Sign-in is completed directly in Postbox with Google or Telegram
 
 7. **Go back to Telegram, send /start again**
    - Menu appears again
-   - Can repeat steps 4-6
 
 8. **Test restart**
    ```bash
@@ -707,8 +626,6 @@ docker compose logs --tail=100 hub-bot
 
 # Common issues:
 # - "TELEGRAM_BOT_TOKEN not found" → check .env
-# - "HUB_AUTH_SECRET not configured" → check Postbox
-# - "POSTBOX_URL not configured" → check .env
 # - No response from bot → check Docker status, network connectivity
 ```
 
@@ -725,7 +642,6 @@ Before production:
 - [x] Secrets NOT in image layers (docker image inspect)
 - [x] Secrets NOT logged by application
 - [x] No published ports in `compose.yml`
-- [x] `HUB_AUTH_SECRET` matches Postbox deployment
 - [x] `.dockerignore` excludes `.git`, `.env`, secrets
 - [x] Only one polling instance active
 - [x] Logs are captured by Docker driver
@@ -739,8 +655,6 @@ Before production:
 ```bash
 # Required
 TELEGRAM_BOT_TOKEN=<bot-token>
-HUB_AUTH_SECRET=<hex-secret>
-POSTBOX_URL=https://postbox.finpipe.net
 ```
 
 ### Files
@@ -813,17 +727,11 @@ docker compose logs hub-bot | grep -i "handler\|router"
 docker compose restart hub-bot
 ```
 
-### Can't connect to Postbox from Hub auth button
+### Postbox link does not open
 
 ```bash
-# Check that POSTBOX_URL is present without printing its value
-docker compose exec hub-bot sh -c 'test -n "$POSTBOX_URL"'
-
 # Verify it's reachable from VPS
 docker compose exec hub-bot curl -I https://postbox.finpipe.net
-
-# Check logs for auth errors
-docker compose logs hub-bot | grep -i postbox
 ```
 
 ### High memory or CPU usage

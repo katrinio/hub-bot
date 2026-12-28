@@ -6,17 +6,15 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InaccessibleMessage, Message
 from sqlalchemy.exc import SQLAlchemyError
 
-from hub_bot.applications.handoff import build_auth_url_for_user
-from hub_bot.applications.registry import HubApp, get_app
-from hub_bot.config import get_admin_telegram_id, get_postbox_url
+from hub_bot.applications.registry import get_app
+from hub_bot.config import get_admin_telegram_id
 from hub_bot.db.connection import get_session
 from hub_bot.db.repositories import FeedbackRepository
 from hub_bot.telegram.callbacks import FeedbackCallback, FeedbackCancelCallback
 from hub_bot.telegram.keyboards import (
-    build_app_keyboard,
-    build_app_menu,
+    build_about_keyboard,
     build_feedback_form_keyboard,
-    build_postbox_auth_keyboard,
+    build_home_keyboard,
 )
 from hub_bot.telegram.states import FeedbackForm
 from hub_bot.telegram.texts import HOME_TEXT
@@ -27,20 +25,6 @@ router = Router(name=__name__)
 MAX_FEEDBACK_LENGTH = 2000
 
 
-async def _build_return_keyboard(app: HubApp, telegram_user_id: int):  # type: ignore[no-untyped-def]
-    """Build an app keyboard, adding a fresh auth link when possible."""
-    if not app.auth_path:
-        return build_app_keyboard(app)
-    postbox_url = get_postbox_url()
-    if not postbox_url:
-        return build_app_keyboard(app)
-    try:
-        auth_url = await build_auth_url_for_user(telegram_user_id, app.slug, postbox_url)
-    except (ValueError, SQLAlchemyError, RuntimeError):
-        return build_app_keyboard(app)
-    return build_postbox_auth_keyboard(auth_url)
-
-
 @router.callback_query(FeedbackCallback.filter())
 async def feedback_handler(query: CallbackQuery, callback_data: FeedbackCallback, state: FSMContext) -> None:
     await query.answer()
@@ -49,7 +33,7 @@ async def feedback_handler(query: CallbackQuery, callback_data: FeedbackCallback
 
     app = get_app(callback_data.app)
     if not app:
-        await query.message.edit_text(HOME_TEXT, reply_markup=build_app_menu())
+        await query.message.edit_text(HOME_TEXT, reply_markup=build_home_keyboard())
         return
 
     await state.set_state(FeedbackForm.waiting_for_feedback)
@@ -74,13 +58,12 @@ async def feedback_cancel_command_handler(message: Message, state: FSMContext) -
     await message.answer("Отмена ✓")
     app = get_app(str(app_slug)) if app_slug else None
     if not app:
-        await message.answer(HOME_TEXT, reply_markup=build_app_menu())
+        await message.answer(HOME_TEXT, reply_markup=build_home_keyboard())
         return
 
-    keyboard = await _build_return_keyboard(app, message.from_user.id)
     await message.answer(
-        f"{render_app_screen(app)}\n\nСсылка для входа действует 5 минут.",
-        reply_markup=keyboard,
+        render_app_screen(app),
+        reply_markup=build_about_keyboard(app),
     )
 
 
@@ -145,10 +128,9 @@ async def feedback_form_handler(message: Message, state: FSMContext, bot: Bot) -
 
     await message.reply(f"Спасибо! Получил обратную связь по {app.title} 🙌")
     await state.clear()
-    keyboard = await _build_return_keyboard(app, message.from_user.id)
     await message.answer(
-        f"{render_app_screen(app)}\n\nВернёмся к приложению?",
-        reply_markup=keyboard,
+        render_app_screen(app),
+        reply_markup=build_about_keyboard(app),
     )
 
 
@@ -162,11 +144,10 @@ async def feedback_cancel_handler(query: CallbackQuery, state: FSMContext) -> No
     await state.clear()
     app = get_app(str(app_slug)) if app_slug else None
     if not app:
-        await query.message.edit_text(HOME_TEXT, reply_markup=build_app_menu())
+        await query.message.edit_text(HOME_TEXT, reply_markup=build_home_keyboard())
         return
 
-    keyboard = await _build_return_keyboard(app, query.from_user.id)
     await query.message.edit_text(
-        f"{render_app_screen(app)}\n\nСсылка для входа действует 5 минут.",
-        reply_markup=keyboard,
+        render_app_screen(app),
+        reply_markup=build_about_keyboard(app),
     )
