@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import BigInteger, ForeignKey, String, Text
+from sqlalchemy import BigInteger, Boolean, ForeignKey, String, Text, true
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -31,6 +31,7 @@ class User(Base):
         nullable=False,
         default=lambda: datetime.now(UTC),
     )
+    broadcast_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
 
     def __repr__(self) -> str:
         return f"<User(id={self.id}, telegram_id={self.telegram_id}, username={self.username!r})>"
