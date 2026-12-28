@@ -12,7 +12,6 @@ async def create_bot(token: str) -> Bot:
     await bot.set_my_commands(
         commands=[
             BotCommand(command="start", description="Start the bot"),
-            BotCommand(command="devices", description="Отслеживаемое устройство Asahi"),
             BotCommand(command="announcements", description="Подписка на объявления"),
             BotCommand(command="stats", description="Show statistics (admin only)"),
             BotCommand(command="broadcast", description="Разослать объявление (admin only)"),

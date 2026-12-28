@@ -10,8 +10,6 @@ src/
 │   │   ├── registry.py
 │   │   ├── tokens.py
 │   │   └── handoff.py
-│   ├── devices/                   # кеш и throttling для /devices
-│   │   └── catalog.py
 │   ├── db/                        # ORM, сессии и репозитории
 │   │   ├── connection.py
 │   │   ├── models.py
@@ -19,7 +17,6 @@ src/
 │   └── telegram/                  # Telegram UI и доставка
 │       ├── handlers/
 │       │   ├── applications.py
-│       │   ├── asahi_devices.py
 │       │   ├── feedback.py
 │       │   └── stats.py
 │       ├── callbacks.py
@@ -37,9 +34,8 @@ src/
     └── __main__.py                # python -m watcher
 ```
 
-`watcher` не импортирует `hub_bot`: его можно запускать и тестировать отдельно. Hub использует только
-публичный API watcher. Внутри Hub зависимости идут от Telegram handlers к конкретным feature-модулям
-`applications`, `devices` и `db`; эти модули не зависят от Telegram UI.
+`watcher` не импортирует `hub_bot`: его можно запускать и тестировать отдельно. Внутри Hub зависимости идут от Telegram handlers к конкретным feature-модулям
+`applications` и `db`; эти модули не зависят от Telegram UI.
 
 ## Основной принцип
 
