@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -129,6 +129,24 @@ class UserRepository:
         stmt = select(func.count(User.id)).where(User.last_seen_at >= cutoff)
         result = await session.execute(stmt)
         return result.scalar() or 0
+
+    @staticmethod
+    async def list_broadcast_recipients(session: AsyncSession) -> list[int]:
+        """Get Telegram IDs of users who accept announcements."""
+        stmt = select(User.telegram_id).where(User.broadcast_enabled.is_(True))
+        result = await session.execute(stmt)
+        return list(result.scalars())
+
+    @staticmethod
+    async def set_broadcast_enabled(session: AsyncSession, telegram_id: int, enabled: bool) -> None:
+        """Turn announcements on or off for a user."""
+        try:
+            stmt = update(User).where(User.telegram_id == telegram_id).values(broadcast_enabled=enabled)
+            await session.execute(stmt)
+            await session.commit()
+        except SQLAlchemyError:
+            await session.rollback()
+            raise
 
 
 class FeedbackRepository:
