@@ -18,6 +18,11 @@ def get_bot_token() -> str:
     return token
 
 
+def get_github_token() -> str:
+    """Return the read-only GitHub token, or an empty string when dependency updates are off."""
+    return os.environ.get("GITHUB_PR_TOKEN", "").strip()
+
+
 def get_admin_telegram_id() -> int | None:
     """Return the configured administrator ID, or None when unavailable."""
     admin_id = os.environ.get("ADMIN_TELEGRAM_ID", "").strip()
