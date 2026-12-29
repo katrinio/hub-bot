@@ -34,7 +34,7 @@ async def test_about_screen_for_postbox() -> None:
 
     text = query.message.edit_text.call_args.args[0]
     assert text.startswith("📦 Postbox")
-    assert "почты" in text
+    assert "открытки" in text
 
 
 async def test_unknown_app_falls_back_to_projects() -> None:  # direct call; the router filter skips unknown slugs
