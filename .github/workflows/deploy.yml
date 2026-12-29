@@ -1,4 +1,4 @@
-name: 🚀 Deploy 'Hub Bot'
+name: 🚀 Deploy
 
 on:
   push:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Quality gate
+    name: 🧪 Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -38,7 +38,7 @@ jobs:
         run: poetry run mypy src
 
   deploy:
-    name: Deploy to VPS
+    name: 🚀 Deploy
     runs-on: ubuntu-latest
     needs: quality
 
