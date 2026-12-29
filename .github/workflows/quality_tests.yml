@@ -7,6 +7,6 @@ on:
 
 jobs:
   quality:
-    uses: katrinio/shared-utils/.github/workflows/python-quality.yml@6ff0de40959297299ae3edc8aa7633d257759133
+    uses: katrinio/shared-utils/.github/workflows/python-quality.yml@v1.4.0
     with:
       coverage: true
