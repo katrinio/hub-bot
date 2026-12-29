@@ -73,6 +73,17 @@ Watcher разбирает полный upstream `DEVICES`, но выводит 
 poetry run python -m watcher
 ```
 
+### Обновления зависимостей
+
+Бот пишет администратору об открытых PR от Dependabot во всех репозиториях `katrinio`, со ссылками и статусом тестов:
+
+- **сразу** (проверка раз в час), если PR из группы `security`, а в репозитории есть уязвимость `high` или `critical`;
+- **раз в неделю**, по понедельникам в 10:00 (`APP_TIMEZONE`), списком всех открытых PR.
+
+Нужен fine-grained токен GitHub `GITHUB_PR_TOKEN`: все репозитории, только чтение **Pull requests**, **Actions** и
+**Dependabot alerts**. В production он лежит в Infisical, в папке `/hub-bot`. Без токена проверка выключена. Если GitHub
+отклонит токен, бот напишет об этом один раз. Состояние хранится в `data/dependency-updates.json`.
+
 ### Проверка изменений по cron
 
 Режим `--check` сравнивает `j516sap` со snapshot в `data/watcher/j516sap.json`. Каталог `data`
