@@ -11,3 +11,12 @@ jobs:
     uses: katrinio/shared-utils/.github/workflows/python-quality.yml@v1.4.0
     with:
       coverage: true
+
+  docker:
+    name: 🐳 Docker
+    # A push to main builds the image during the deploy.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build .
