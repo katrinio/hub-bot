@@ -9,13 +9,17 @@ from hub_bot.telegram.callbacks import (
     FeedbackCallback,
     FeedbackCancelCallback,
     HomeCallback,
+    LatestNewsCallback,
     ProjectsCallback,
 )
 
 
 def build_home_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="Доступные проекты", callback_data=ProjectsCallback().pack())]]
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Доступные проекты", callback_data=ProjectsCallback().pack())],
+            [InlineKeyboardButton(text="📣 Последняя новость", callback_data=LatestNewsCallback().pack())],
+        ]
     )
 
 

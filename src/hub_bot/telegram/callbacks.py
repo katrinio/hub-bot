@@ -33,3 +33,7 @@ class BroadcastConfirmCallback(CallbackData, prefix="bcsend"):
 
 class BroadcastCancelCallback(CallbackData, prefix="bccancel"):
     pass
+
+
+class LatestNewsCallback(CallbackData, prefix="news"):
+    pass

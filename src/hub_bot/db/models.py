@@ -61,3 +61,17 @@ class Feedback(Base):
         return (
             f"<Feedback(id={self.id}, telegram_id={self.telegram_id}, app_id={self.app_id!r}, status={self.status!r})>"
         )
+
+
+class Broadcast(Base):
+    """Announcement sent to subscribers; the text itself stays in the admin's chat."""
+
+    __tablename__ = "broadcasts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    from_chat_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    message_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )

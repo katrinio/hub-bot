@@ -591,7 +591,7 @@ After deployment, run this checklist to verify everything works:
    ```
 
 3. **Open Telegram, send /start**
-   - Expected: "The Hub" and a "Доступные проекты" button
+   - Expected: "The Hub" with "Доступные проекты" and "📣 Последняя новость" buttons
 
 4. **Click "Доступные проекты"**
    - Expected: a list saying Postbox is open and Roll is by invitation
