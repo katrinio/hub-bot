@@ -12,4 +12,5 @@ def render_projects_screen() -> str:
 
 def render_app_screen(app: HubApp) -> str:
     """Render a project's about screen."""
-    return f"{app.emoji} {app.title}\n\n{app.about}"
+    invite = " · по приглашению" if app.invite_only else ""
+    return f"{app.emoji} {app.title}{invite}\n\n{app.about}"
