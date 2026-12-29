@@ -23,7 +23,7 @@ def build_projects_keyboard() -> InlineKeyboardMarkup:
     """One row per project: a link to it and its about screen."""
     rows = [
         [
-            InlineKeyboardButton(text=f"{app.emoji} {app.title}", url=app.url),
+            InlineKeyboardButton(text=f"{app.emoji} {app.title}{' 🔒' if app.invite_only else ''}", url=app.url),
             InlineKeyboardButton(text="О проекте", callback_data=AppCallback(app=app.slug).pack()),
         ]
         for app in APPS

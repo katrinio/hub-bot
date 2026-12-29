@@ -24,6 +24,8 @@ def test_projects_keyboard_has_link_and_about_per_project() -> None:
     assert about.text == "О проекте"
     assert about.callback_data == AppCallback(app="postbox").pack()
 
+    assert rows[1][0].text == "🎞️ Roll 🔒"
+
     [back] = rows[-1]
     assert back.callback_data == HomeCallback().pack()
 

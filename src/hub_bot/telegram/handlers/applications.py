@@ -5,8 +5,8 @@ from aiogram.types import CallbackQuery, InaccessibleMessage, Message
 from hub_bot.applications.registry import APPS, get_app
 from hub_bot.telegram.callbacks import AppCallback, HomeCallback, ProjectsCallback
 from hub_bot.telegram.keyboards import build_about_keyboard, build_home_keyboard, build_projects_keyboard
-from hub_bot.telegram.texts import HOME_TEXT, PROJECTS_TEXT
-from hub_bot.telegram.views import render_app_screen
+from hub_bot.telegram.texts import HOME_TEXT
+from hub_bot.telegram.views import render_app_screen, render_projects_screen
 
 router = Router(name=__name__)
 
@@ -27,7 +27,7 @@ async def home_handler(query: CallbackQuery, callback_data: HomeCallback) -> Non
 async def projects_handler(query: CallbackQuery) -> None:
     await query.answer()
     if query.message and not isinstance(query.message, InaccessibleMessage):
-        await query.message.edit_text(PROJECTS_TEXT, reply_markup=build_projects_keyboard())
+        await query.message.edit_text(render_projects_screen(), reply_markup=build_projects_keyboard())
 
 
 # Known slugs only: other one-field "hub:*" callbacks (home, feedback_cancel) also parse as AppCallback.
@@ -40,6 +40,6 @@ async def app_handler(query: CallbackQuery, callback_data: AppCallback) -> None:
 
     app = get_app(callback_data.app)
     if not app:
-        await query.message.edit_text(PROJECTS_TEXT, reply_markup=build_projects_keyboard())
+        await query.message.edit_text(render_projects_screen(), reply_markup=build_projects_keyboard())
         return
     await query.message.edit_text(render_app_screen(app), reply_markup=build_about_keyboard(app))

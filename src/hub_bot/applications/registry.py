@@ -10,6 +10,7 @@ class HubApp:
     emoji: str
     url: str
     about: str
+    invite_only: bool = False
 
 
 # A new project is one more entry here: it gets its own row of link + about buttons.
@@ -35,8 +36,10 @@ APPS = (
             "Контрольные отпечатки плёнок 🎞️\n\n"
             "Загружаешь сканы, Roll собирает из них контрольный отпечаток и хранит его вместе с данными плёнки: "
             "плёнка, камера, дата. Сами сканы остаются у тебя на компьютере. "
-            "Вход через Telegram, по приглашению."
+            "Вход через Telegram, по приглашению.\n\n"
+            "Нужно приглашение? Напиши через «Обратную связь»."
         ),
+        invite_only=True,
     ),
 )
 
