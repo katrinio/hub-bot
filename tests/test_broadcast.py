@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from hub_bot.db.models import Base
@@ -92,3 +92,34 @@ async def test_subscription_toggle_updates_db_and_button(session_factory: async_
 def test_subscription_callback_round_trip() -> None:
     packed = BroadcastSubscriptionCallback(enabled=False).pack()
     assert BroadcastSubscriptionCallback.unpack(packed).enabled is False
+
+
+async def test_latest_news_shows_last_broadcast(session_factory: async_sessionmaker[AsyncSession]) -> None:
+    bot = AsyncMock()
+    for message_id in (7, 8):
+        await broadcast.send_broadcast(bot, from_chat_id=99, message_id=message_id, admin_id=99)
+
+    query = AsyncMock()
+    query.message.chat.id = 5
+    await broadcast.latest_news_handler(query, bot)
+
+    assert "Последняя новость от" in query.message.answer.await_args.args[0]
+    bot.copy_message.assert_awaited_once_with(5, 99, 8)
+
+
+async def test_latest_news_when_nothing_was_sent(session_factory: async_sessionmaker[AsyncSession]) -> None:
+    query, bot = AsyncMock(), AsyncMock()
+    await broadcast.latest_news_handler(query, bot)
+
+    query.answer.assert_awaited_once_with("Новостей пока нет.", show_alert=True)
+    bot.copy_message.assert_not_awaited()
+
+
+async def test_latest_news_when_original_was_deleted(session_factory: async_sessionmaker[AsyncSession]) -> None:
+    query, bot = AsyncMock(), AsyncMock()
+    await broadcast.send_broadcast(bot, from_chat_id=99, message_id=7, admin_id=99)
+    bot.copy_message.side_effect = TelegramBadRequest(method=MagicMock(), message="message to copy not found")
+
+    await broadcast.latest_news_handler(query, bot)
+
+    query.message.answer.return_value.edit_text.assert_awaited_once()

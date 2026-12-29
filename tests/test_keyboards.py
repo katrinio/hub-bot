@@ -1,5 +1,5 @@
 from hub_bot.applications.registry import APPS, HubApp, get_app
-from hub_bot.telegram.callbacks import AppCallback, HomeCallback, ProjectsCallback
+from hub_bot.telegram.callbacks import AppCallback, HomeCallback, LatestNewsCallback, ProjectsCallback
 from hub_bot.telegram.keyboards import (
     build_about_keyboard,
     build_feedback_form_keyboard,
@@ -8,10 +8,11 @@ from hub_bot.telegram.keyboards import (
 )
 
 
-def test_home_keyboard_opens_projects() -> None:
-    [[button]] = build_home_keyboard().inline_keyboard
-    assert button.text == "Доступные проекты"
-    assert button.callback_data == ProjectsCallback().pack()
+def test_home_keyboard_opens_projects_and_news() -> None:
+    [[projects], [news]] = build_home_keyboard().inline_keyboard
+    assert projects.text == "Доступные проекты"
+    assert projects.callback_data == ProjectsCallback().pack()
+    assert news.callback_data == LatestNewsCallback().pack()
 
 
 def test_projects_keyboard_has_link_and_about_per_project() -> None:

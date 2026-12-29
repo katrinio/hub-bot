@@ -15,7 +15,7 @@ async def test_start_shows_home_with_projects_button() -> None:
     await start_handler(message)
 
     text = message.answer.call_args.args[0]
-    [[button]] = message.answer.call_args.kwargs["reply_markup"].inline_keyboard
+    [[button], _news] = message.answer.call_args.kwargs["reply_markup"].inline_keyboard
     assert text == HOME_TEXT
     assert button.callback_data == ProjectsCallback().pack()
 

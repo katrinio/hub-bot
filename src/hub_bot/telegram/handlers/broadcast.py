@@ -9,11 +9,12 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from hub_bot.config import get_admin_telegram_id
 from hub_bot.db.connection import get_session
-from hub_bot.db.repositories import UserRepository
+from hub_bot.db.repositories import BroadcastRepository, UserRepository
 from hub_bot.telegram.callbacks import (
     BroadcastCancelCallback,
     BroadcastConfirmCallback,
     BroadcastSubscriptionCallback,
+    LatestNewsCallback,
 )
 from hub_bot.telegram.keyboards import build_broadcast_confirm_keyboard, build_subscription_keyboard
 
@@ -80,6 +81,7 @@ async def send_broadcast(bot: Bot, from_chat_id: int, message_id: int, admin_id:
     try:
         async with get_session() as session:
             recipients = await UserRepository.list_broadcast_recipients(session)
+            await BroadcastRepository.create(session, from_chat_id, message_id)
         keyboard = build_subscription_keyboard(enabled=True)
         sent = 0
         for chat_id in recipients:
@@ -105,6 +107,32 @@ async def _deliver(bot: Bot, chat_id: int, from_chat_id: int, message_id: int, k
             logger.info("Broadcast not delivered to %s: %s", chat_id, type(error).__name__)
             return False
     return False
+
+
+@router.callback_query(LatestNewsCallback.filter())
+async def latest_news_handler(query: CallbackQuery, bot: Bot) -> None:
+    """Show the last announcement, for users who joined after it or lost it."""
+    try:
+        async with get_session() as session:
+            news = await BroadcastRepository.get_latest(session)
+    except SQLAlchemyError as error:
+        logger.error("Failed to load latest news: %s", type(error).__name__, exc_info=True)
+        await query.answer("Не получилось загрузить новость. Попробуй позже.", show_alert=True)
+        return
+    if not news:
+        await query.answer("Новостей пока нет.", show_alert=True)
+        return
+
+    await query.answer()
+    if not query.message or isinstance(query.message, InaccessibleMessage):
+        return
+    header = await query.message.answer(f"📣 Последняя новость от {news.created_at:%d.%m.%Y}")
+    try:
+        await bot.copy_message(query.message.chat.id, news.from_chat_id, news.message_id)
+    except TelegramAPIError as error:
+        # Usually the admin deleted the original message.
+        logger.warning("Latest news not copied: %s", type(error).__name__)
+        await header.edit_text("Не получилось показать последнюю новость.")
 
 
 @router.message(Command("announcements"))

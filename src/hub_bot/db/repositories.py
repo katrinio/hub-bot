@@ -7,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hub_bot.applications.registry import get_app
-from hub_bot.db.models import Feedback, User
+from hub_bot.db.models import Broadcast, Feedback, User
 
 
 class UserRepository:
@@ -191,3 +191,23 @@ class FeedbackRepository:
         except SQLAlchemyError:
             await session.rollback()
             raise
+
+
+class BroadcastRepository:
+    """Repository for sent announcements."""
+
+    @staticmethod
+    async def create(session: AsyncSession, from_chat_id: int, message_id: int) -> None:
+        """Remember an announcement as the latest one."""
+        try:
+            session.add(Broadcast(from_chat_id=from_chat_id, message_id=message_id))
+            await session.commit()
+        except SQLAlchemyError:
+            await session.rollback()
+            raise
+
+    @staticmethod
+    async def get_latest(session: AsyncSession) -> Broadcast | None:
+        """Get the most recently sent announcement."""
+        result = await session.execute(select(Broadcast).order_by(Broadcast.id.desc()).limit(1))
+        return result.scalar_one_or_none()
