@@ -1,51 +1,36 @@
 name: 🚀 Deploy
 
 on:
-  push:
-    branches:
-      - main
+  # From release.yml, with the tag semantic-release has just made on main.
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+  # By hand: deploy a release or roll back to an earlier one.
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Release tag (v1.2.3) or commit SHA to deploy or roll back to
+        type: string
+        required: true
 
 concurrency:
   group: production-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  quality:
-    name: 🧪 Tests
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: Install Poetry
-        run: pipx install poetry
-
-      - name: Install dependencies
-        run: poetry install --no-interaction
-
-      - name: Run tests
-        run: poetry run pytest
-
-      - name: Run Ruff
-        run: poetry run ruff check .
-
-      - name: Run MyPy
-        run: poetry run mypy src
-
   deploy:
-    name: 🚀 Deploy
+    name: 🚀 Deploy ${{ inputs.ref }}
     runs-on: ubuntu-latest
-    needs: quality
 
     steps:
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1
+        env:
+          REF: ${{ inputs.ref }}
         with:
+          envs: REF
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           port: ${{ secrets.VPS_PORT }}
@@ -55,8 +40,12 @@ jobs:
 
             cd ~/projects/hub-bot
 
-            git fetch origin main
-            git reset --hard origin/main
+            if [[ ! "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && ! "$REF" =~ ^[0-9a-f]{7,40}$ ]]; then
+              echo "ERROR: give a release tag (v1.2.3) or a commit SHA"
+              exit 1
+            fi
+            git fetch --tags origin
+            git checkout --force --detach "$REF"
 
             if [ ! -s .env ]; then
               echo "Production env file is missing or empty: $(pwd)/.env"
