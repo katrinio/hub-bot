@@ -594,7 +594,8 @@ After deployment, run this checklist to verify everything works:
    - Expected: "The Hub" and a "Доступные проекты" button
 
 4. **Click "Доступные проекты"**
-   - Expected: one row per project: "📦 Postbox" and "О проекте"
+   - Expected: a list saying Postbox is open and Roll is by invitation
+   - One row per project: "📦 Postbox" / "🎞️ Roll 🔒" and "О проекте"
    - Last row: "← The Hub"
 
 5. **Click "О проекте"**

@@ -42,7 +42,7 @@ async def feedback_handler(query: CallbackQuery, callback_data: FeedbackCallback
         f"💬 Обратная связь — {app.title}\n\n"
         "Напиши одним сообщением всё, что хочешь передать:\n"
         "баг, идею, неудобство или просто впечатление.\n\n"
-        "Твой Telegram-профиль будет указан вместе с сообщением, чтобы я мог ответить."
+        "Твой Telegram-профиль будет указан вместе с сообщением, чтобы я могла ответить."
     )
     await query.message.edit_text(response, reply_markup=build_feedback_form_keyboard())
 
@@ -126,7 +126,7 @@ async def feedback_form_handler(message: Message, state: FSMContext, bot: Bot) -
     except Exception as error:
         logger.error("Failed to notify admin about feedback id=%s: %s", feedback.id, type(error).__name__)
 
-    await message.reply(f"Спасибо! Получил обратную связь по {app.title} 🙌")
+    await message.reply(f"Спасибо! Получила обратную связь по {app.title} 🙌")
     await state.clear()
     await message.answer(
         render_app_screen(app),

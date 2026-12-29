@@ -6,7 +6,8 @@ from aiogram.types import User as TelegramUser
 
 from hub_bot.telegram.callbacks import AppCallback, HomeCallback, ProjectsCallback
 from hub_bot.telegram.handlers.applications import app_handler, projects_handler, router, start_handler
-from hub_bot.telegram.texts import HOME_TEXT, PROJECTS_TEXT
+from hub_bot.telegram.texts import HOME_TEXT
+from hub_bot.telegram.views import render_projects_screen
 
 
 async def test_start_shows_home_with_projects_button() -> None:
@@ -24,7 +25,7 @@ async def test_projects_handler_shows_project_list() -> None:
     await projects_handler(query)
 
     query.answer.assert_awaited_once()
-    assert query.message.edit_text.call_args.args[0] == PROJECTS_TEXT
+    assert query.message.edit_text.call_args.args[0] == render_projects_screen()
 
 
 async def test_about_screen_for_postbox() -> None:
@@ -40,7 +41,7 @@ async def test_unknown_app_falls_back_to_projects() -> None:  # direct call; the
     query = AsyncMock()
     await app_handler(query, AppCallback(app="unknown"))
 
-    assert query.message.edit_text.call_args.args[0] == PROJECTS_TEXT
+    assert query.message.edit_text.call_args.args[0] == render_projects_screen()
 
 
 def _callback(data: str, bot: Bot) -> CallbackQuery:
