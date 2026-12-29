@@ -6,51 +6,7 @@ on:
   pull_request:
 
 jobs:
-  code-style:
-    name: Code style
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: Install Poetry
-        run: pipx install poetry
-
-      - name: Install dependencies
-        run: poetry install --no-interaction
-
-      - name: Run Ruff
-        run: poetry run ruff check .
-
-      - name: Run MyPy
-        run: poetry run mypy src
-
-  tests-and-coverage:
-    name: Tests and coverage
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: Install Poetry
-        run: pipx install poetry
-
-      - name: Install dependencies
-        run: poetry install --no-interaction
-
-      - name: Run tests and coverage
-        run: |
-          poetry run pytest tests \
-            --cov=src \
-            --cov-report=term-missing \
-            -q \
-            -ra \
-            --durations=10
+  quality:
+    uses: katrinio/shared-utils/.github/workflows/python-quality.yml@6ff0de40959297299ae3edc8aa7633d257759133
+    with:
+      coverage: true
