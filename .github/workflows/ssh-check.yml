@@ -1,10 +1,11 @@
-name: SSH Check
+name: 🔑 SSH check
 
 on:
   workflow_dispatch:
 
 jobs:
   ssh-check:
+    name: 🔑 SSH check
     runs-on: ubuntu-latest
 
     steps:
