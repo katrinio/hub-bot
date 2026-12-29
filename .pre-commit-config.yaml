@@ -9,24 +9,14 @@ exclude: >
   )
 
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+  - repo: https://github.com/katrinio/shared-utils
+    rev: v1.3.1
     hooks:
       - id: check-added-large-files
       - id: check-ast
       - id: debug-statements
-
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.14
-    hooks:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
-
-  - repo: local
-    hooks:
       - id: mypy
-        name: mypy
-        entry: poetry run mypy src --no-incremental
-        language: system
-        pass_filenames: false
+        args: [--no-incremental]
