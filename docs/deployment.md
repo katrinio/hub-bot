@@ -201,7 +201,7 @@ See [Smoke Test](#smoke-test) section below.
 
 ## Update Flow
 
-Production deploy is automated by GitHub Actions. A push or merge to `main` starts `.github/workflows/deploy.yml`.
+Production deploy is automated by GitHub Actions. A push or merge to `main` starts `.github/workflows/release.yml`.
 The workflow first runs:
 
 ```bash
@@ -210,10 +210,11 @@ poetry run ruff check .
 poetry run mypy src
 ```
 
-Only after those checks pass, GitHub Actions connects to the VPS over SSH and runs the production deploy script.
+Only after those checks pass, it makes a release for `feat`, `fix` and `chore(deps)` commits. A new release starts
+`.github/workflows/deploy.yml`: GitHub Actions connects to the VPS over SSH and runs the production deploy script.
 Pull requests are not deployed before merge.
 
-The same workflow also supports manual redeploy through **GitHub Actions → Deploy Production → Run workflow**.
+A manual deploy or rollback goes through **GitHub Actions → 🚀 Deploy → Run workflow** with a release tag or a commit SHA.
 
 ### Remote Deploy Script
 
@@ -224,8 +225,8 @@ set -euo pipefail
 
 cd ~/projects/hub-bot
 
-git fetch origin main
-git reset --hard origin/main
+git fetch --tags origin
+git checkout --force --detach "$REF"  # the release tag
 
 test -s .env
 mkdir -p data/watcher
@@ -290,7 +291,7 @@ docker compose ps
 docker compose logs --tail=100 hub-bot
 ```
 
-The next automatic deploy from `main` will reset production back to `origin/main`. To make rollback durable, revert or fix `main` and let the workflow deploy that commit.
+The next release will replace the rolled back version. To make rollback durable, revert or fix `main` and let the workflow release that commit.
 
 ---
 
@@ -763,8 +764,8 @@ For production, consider:
 
 ### Automated Deployments
 
-GitHub Actions automatically deploys production after a successful push or merge to `main`.
-Manual redeploy is available from **GitHub Actions → Deploy Production → Run workflow**.
+GitHub Actions automatically deploys every new release from `main`.
+Manual deploy is available from **GitHub Actions → 🚀 Deploy → Run workflow**.
 The diagnostic `SSH Check` workflow remains manual and does not deploy code.
 
 ---
