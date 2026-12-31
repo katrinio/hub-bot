@@ -12,10 +12,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from hub_bot.config import get_database_url
 from hub_bot.db.models import Base
+from hub_bot.logs import print_uncaught
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
+
+# Alembic lets an error through, and Python would print it with values.
+sys.excepthook = print_uncaught
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -72,6 +76,7 @@ def run_migrations_online() -> None:
 
     configuration = config.get_section(config.config_ini_section, {})
     configuration["sqlalchemy.url"] = url
+    configuration["sqlalchemy.hide_parameters"] = "true"
 
     connectable: Engine = engine_from_config(
         configuration,

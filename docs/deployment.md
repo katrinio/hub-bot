@@ -232,33 +232,19 @@ test -s .env
 mkdir -p data/watcher
 
 docker compose build
+docker compose run --rm hub-bot alembic upgrade head > ~/hub-bot-alembic.log 2>&1
 docker compose up -d --remove-orphans
 
-docker compose ps
 sleep 5
 docker compose ps
-
-container_id="$(docker compose ps -q hub-bot)"
-if [ -z "$container_id" ]; then
-  echo "hub-bot container is missing after deploy"
-  docker compose ps
-  docker compose logs --tail=100 hub-bot
-  exit 1
-fi
-
-status="$(docker inspect -f '{{.State.Status}}' "$container_id")"
-restarting="$(docker inspect -f '{{.State.Restarting}}' "$container_id")"
-
-if [ "$status" != "running" ] || [ "$restarting" = "true" ]; then
-  echo "hub-bot container is not healthy after deploy: status=$status restarting=$restarting"
-  docker compose ps
-  docker compose logs --tail=100 hub-bot
-  exit 1
-fi
-
-docker compose logs --tail=50 hub-bot
+# stops with an error if the container is missing, not running or restarting
+docker compose exec -T hub-bot alembic current 2>> ~/hub-bot-alembic.log
 docker image prune -f
 ```
+
+The log of the workflow is public, so it never shows the log of the container or of the migration. After a failed deploy
+it shows the state, the exit code and the number of restarts, and names the command to run on the server:
+`docker logs --tail=100 the-hub-bot` or `cat ~/hub-bot-alembic.log`.
 
 The deploy intentionally does not run `docker compose down`, does not run `git clean`, does not scale the service, and does not start another bot instance in CI.
 Compose only reads `.env` and does not mount it into the container. Watcher state is stored under
@@ -386,6 +372,9 @@ Verified in code:
 - ✓ `TELEGRAM_BOT_TOKEN` — never logged
 - ✓ JWT tokens — never logged
 - ✓ Full Postbox auth URLs — never logged (only error types)
+- ✓ `DATABASE_URL` — never logged, an error about it does not quote it
+- ✓ Telegram IDs, feedback and SQL values — `hub_bot/logs.py` keeps the message of an error only if it cannot quote them.
+  Do not pass such values to the logger yourself: it does not search the text of a message
 
 Example safe logging:
 ```python
@@ -682,7 +671,7 @@ docker compose ps
 docker stats the-hub-bot
 
 # Debugging
-docker compose exec hub-bot env
+docker compose exec hub-bot env | cut -d= -f1  # names only, the values are secrets
 docker compose exec hub-bot ps aux
 ```
 
