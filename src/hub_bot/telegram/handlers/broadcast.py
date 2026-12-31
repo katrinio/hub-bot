@@ -104,7 +104,7 @@ async def _deliver(bot: Bot, chat_id: int, from_chat_id: int, message_id: int, k
             await asyncio.sleep(error.retry_after)
         except TelegramAPIError as error:
             # Usually the user blocked the bot or deleted their account.
-            logger.info("Broadcast not delivered to %s: %s", chat_id, type(error).__name__)
+            logger.info("Broadcast not delivered: %s", type(error).__name__)
             return False
     return False
 

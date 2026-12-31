@@ -50,8 +50,8 @@ class UserTrackingMiddleware(BaseMiddleware):
                 )
             return True
         except SQLAlchemyError as error:
-            logger.error("Failed to track user %s: %s", from_user.id, type(error).__name__, exc_info=True)
+            logger.error("Failed to track user: %s", type(error).__name__, exc_info=True)
             return False
         except Exception as error:
-            logger.error("Unexpected error tracking user %s: %s", from_user.id, type(error).__name__, exc_info=True)
+            logger.error("Unexpected error tracking user: %s", type(error).__name__, exc_info=True)
             return False

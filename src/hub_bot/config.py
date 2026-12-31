@@ -1,8 +1,15 @@
 import os
+from contextlib import suppress
 
 from dotenv import load_dotenv
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 
 load_dotenv()
+
+
+class ConfigError(ValueError):
+    """A wrong setting. The message goes to the log, so it must not quote the value."""
 
 
 def get_bot_token() -> str:
@@ -14,7 +21,7 @@ def get_bot_token() -> str:
             "  export TELEGRAM_BOT_TOKEN=your_bot_token_here\n"
             "  poetry run python -m hub_bot"
         )
-        raise ValueError(msg)
+        raise ConfigError(msg)
     return token
 
 
@@ -35,7 +42,7 @@ def get_admin_telegram_id() -> int | None:
 
 
 def get_database_url() -> str:
-    """Read the SQLAlchemy database URL."""
+    """Read and check the SQLAlchemy database URL."""
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
         msg = (
@@ -43,8 +50,14 @@ def get_database_url() -> str:
             "  export DATABASE_URL='sqlite+aiosqlite:///./data/hub.db'\n"
             "  poetry run python -m hub_bot"
         )
-        raise ValueError(msg)
-    return url
+        raise ConfigError(msg)
+    with suppress(ArgumentError, ValueError):
+        parsed = make_url(url)
+        # With two slashes instead of three a part of the path becomes the host.
+        if parsed.get_backend_name() != "sqlite" or not (parsed.host or parsed.username or parsed.password):
+            return url
+    # Raised out here, so that the error of the parser is not in its context: it may quote a part of the password.
+    raise ConfigError("DATABASE_URL is not a valid database URL")
 
 
 def get_app_timezone() -> str:
@@ -60,4 +73,4 @@ def validate_admin_telegram_id() -> None:
     try:
         int(admin_id)
     except ValueError:
-        raise ValueError(f"Invalid ADMIN_TELEGRAM_ID: must be a number. Got: {admin_id!r}") from None
+        raise ConfigError("Invalid ADMIN_TELEGRAM_ID: must be a number") from None

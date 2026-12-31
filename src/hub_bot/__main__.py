@@ -2,16 +2,14 @@ import asyncio
 import logging
 import sys
 
-from hub_bot.config import get_bot_token, validate_admin_telegram_id
+from hub_bot.config import ConfigError, get_bot_token, validate_admin_telegram_id
 from hub_bot.db import close_db, init_db
 from hub_bot.db.connection import ensure_db_directory
 from hub_bot.dependency_updates import watch_dependency_updates
+from hub_bot.logs import setup_logging
 from hub_bot.telegram.bot import create_bot, create_dispatcher
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-)
+setup_logging()
 logger = logging.getLogger(__name__)
 
 
@@ -22,12 +20,12 @@ async def main() -> None:
         token = get_bot_token()
         validate_admin_telegram_id()
 
-        # Ensure database directory exists
-        ensure_db_directory()
-
-        # Initialize database
+        # Creates only the engine and no file, so a wrong DATABASE_URL leaves no directory behind
         await init_db()
-    except ValueError as e:
+
+        # Ensure database directory exists before the first connection
+        ensure_db_directory()
+    except ConfigError as e:
         logger.error(str(e))
         sys.exit(1)
 

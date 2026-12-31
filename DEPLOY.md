@@ -20,13 +20,13 @@
 # 1. On VPS, create .env with production values
 scp .env user@vps:/path/to/hub-bot/
 
-# 2. Check that .env is readable
-docker compose config | grep -A 20 "hub-bot:"
+# 2. Check that .env is readable. Without --quiet it prints all secrets
+docker compose config --quiet
 
 # 3. Verify DATABASE_URL before starting
 docker compose run --rm \
   --env-file .env \
-  hub-bot sh -c 'test -n "$DATABASE_URL" && echo "✓ DATABASE_URL: $DATABASE_URL"'
+  hub-bot sh -c 'test -n "$DATABASE_URL" && echo "✓ DATABASE_URL is set"'
 
 # 4. Run migrations (creates schema)
 docker compose run --rm \
@@ -65,7 +65,14 @@ docker compose up -d
 #### "ERROR: DATABASE_URL not set"
 - Check `.env` file exists in project root
 - Verify `env_file: .env` in `compose.yml`
-- Run: `docker compose config | grep -i database_url`
+- Run: `grep -c '^DATABASE_URL=.' .env`, it must print 1
+
+#### "DATABASE_URL is not a valid database URL"
+- The value is not printed on purpose. Compare it with the example above
+- A path needs three slashes: `sqlite+aiosqlite:///./data/hub.db`
+
+#### "<message hidden>" in a stack trace
+- The text of this error may hold personal data or a secret. Use its type and the stack trace
 
 #### "Database is locked"
 - Ensure only one container instance running: `docker compose ps`

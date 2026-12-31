@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from sqlalchemy import event
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
 from hub_bot.config import get_database_url
@@ -55,16 +56,16 @@ async def init_db() -> None:
     Must be called once at application startup, before creating any sessions.
     """
     database_url = get_database_url()
-    logger.info("Initializing database: %s", database_url)
 
     _state.async_engine = create_async_engine(
         database_url,
         echo=False,
+        hide_parameters=True,
         pool_pre_ping=True,
     )
 
     # Enable foreign keys for SQLite
-    if "sqlite" in database_url:
+    if make_url(database_url).get_backend_name() == "sqlite":
         event.listen(
             _state.async_engine.sync_engine,
             "connect",
@@ -114,14 +115,9 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
 def ensure_db_directory() -> None:
     """Ensure SQLite data directory exists."""
-    database_url = get_database_url()
+    url = make_url(get_database_url())
 
-    # Parse SQLite path from URL (sqlite+aiosqlite:///./data/hub.db)
-    if "sqlite" in database_url:
-        # Extract path: sqlite+aiosqlite:///./data/hub.db → ./data/hub.db
-        path_str = database_url.split("///")[-1]
-        db_path = Path(path_str)
-
-        db_dir = db_path.parent
+    if url.get_backend_name() == "sqlite" and url.database:
+        db_dir = Path(url.database).parent
         db_dir.mkdir(parents=True, exist_ok=True)
         logger.info("Ensured SQLite directory exists: %s", db_dir)

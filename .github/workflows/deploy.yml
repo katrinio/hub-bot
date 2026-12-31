@@ -86,7 +86,18 @@ jobs:
 
             infisical_compose build
 
-            infisical_compose run --rm hub-bot alembic upgrade head
+            # The log of this workflow is public: only the state goes there, the details stay on the server.
+            fail() {
+              echo "ERROR: $1"
+              docker inspect -f 'status={{.State.Status}} restarting={{.State.Restarting}} exit_code={{.State.ExitCode}} oom_killed={{.State.OOMKilled}} restarts={{.RestartCount}}' the-hub-bot 2>/dev/null || true
+              echo "Details on the server: $2"
+              exit 1
+            }
+            alembic_log="$HOME/hub-bot-alembic.log"
+            install -m 600 /dev/null "$alembic_log"  # replaces an earlier file with its rights
+
+            infisical_compose run --rm hub-bot alembic upgrade head > "$alembic_log" 2>&1 \
+              || fail "migration failed, the earlier container was not touched" "cat $alembic_log"
 
             infisical_compose up -d --remove-orphans
 
@@ -95,25 +106,18 @@ jobs:
 
             container_id="$(infisical_compose ps -q hub-bot)"
             if [ -z "$container_id" ]; then
-              echo "hub-bot container is missing after deploy"
-              infisical_compose ps
-              infisical_compose logs --tail=100 hub-bot
-              exit 1
+              fail "hub-bot container is missing after deploy" "cd ~/projects/hub-bot && docker ps -a"
             fi
 
             container_status="$(docker inspect -f '{{.State.Status}}' "$container_id")"
             restarting="$(docker inspect -f '{{.State.Restarting}}' "$container_id")"
 
             if [ "$container_status" != "running" ] || [ "$restarting" = "true" ]; then
-              echo "hub-bot container is not healthy after deploy: status=$container_status restarting=$restarting"
-              infisical_compose ps
-              infisical_compose logs --tail=100 hub-bot
-              exit 1
+              fail "hub-bot container is not healthy after deploy" "docker logs --tail=100 the-hub-bot"
             fi
 
-            infisical_compose exec -T hub-bot alembic current
-
-            infisical_compose logs --tail=50 hub-bot
+            infisical_compose exec -T hub-bot alembic current 2>> "$alembic_log" \
+              || fail "hub-bot container does not answer" "docker logs --tail=100 the-hub-bot"
 
             crontab_file="$(mktemp)"
             if crontab -l > "$crontab_file" 2>/dev/null; then
