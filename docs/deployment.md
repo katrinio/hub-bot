@@ -148,7 +148,7 @@ ADMIN_TELEGRAM_ID=<your-user-id>  # Admin notifications, feedback, and statistic
 
 ```bash
 # Build locally or pull from registry
-docker compose build
+APP_VERSION=$(git describe --tags --always) docker compose build  # the version in the logs
 
 # Verify build
 docker images | grep the-hub-bot
@@ -177,13 +177,12 @@ the-hub-bot     Up 2 seconds
 docker compose logs --tail=100 hub-bot
 
 # Expected log output:
-# INFO - Starting polling
-# INFO - Bot session started
+# {"timestamp": "…", "level": "INFO", …, "component": "hub_bot", "message": "Starting polling"}
 ```
 
 If you see configuration errors:
 ```
-ERROR - TELEGRAM_BOT_TOKEN not found
+{"timestamp": "…", "level": "CRITICAL", …, "message": "Wrong configuration", "error": "TELEGRAM_BOT_TOKEN not found…"}
 ```
 
 Then check `.env` values and permissions without printing secrets:
@@ -231,7 +230,7 @@ git checkout --force --detach "$REF"  # the release tag
 test -s .env
 mkdir -p data/watcher
 
-docker compose build
+APP_VERSION=$(git describe --tags --always) docker compose build  # the version in the logs
 install -m 600 /dev/null ~/hub-bot-alembic.log  # only the owner may read it, also if the file was there already
 docker compose run --rm hub-bot alembic upgrade head >> ~/hub-bot-alembic.log 2>&1
 docker compose up -d --remove-orphans
@@ -271,7 +270,7 @@ cd ~/projects/hub-bot
 
 git log --oneline
 git reset --hard <known-good-commit>
-docker compose build
+APP_VERSION=$(git describe --tags --always) docker compose build  # the version in the logs
 docker compose up -d
 
 docker compose ps
@@ -361,11 +360,27 @@ All logs from the container are captured by Docker and can be viewed:
 docker compose logs hub-bot
 ```
 
-**Format:**
+**Format:** one JSON object per line, by the
+[standard of Hub Kit](https://github.com/katrinio/hub-kit/blob/v1.5.0/docs/logging.md):
+
+```json
+{"timestamp": "2026-12-31T14:35:12.345Z", "level": "INFO", "service": "hub-bot", "version": "v1.18.0", "component": "hub_bot.telegram.handlers.broadcast", "message": "Broadcast not delivered", "request_id": "tg-101", "error": "SendMessage: bot was blocked by the user", "kind": "TelegramForbiddenError"}
 ```
-2026-07-27 14:35:12,345 - hub_bot.telegram.handlers.applications - INFO - Hub auth: created new user for telegram_id=123456789
-2026-07-27 14:35:13,456 - hub_bot.telegram.bot - INFO - Starting polling
+
+- `request_id` is the ID of the update in Telegram, `tg-<update_id>`. All records about one update have it, also those of
+  aiogram and of background tasks
+- `where` is the last line of our code in the stack of an error. The middle of a long `stack` is cut
+- `version` is the tag or commit of the deploy
+- `LOG_LEVEL` in `.env` changes the level, `INFO` by default
+- The lines of the start command are plain text, `fromjson?` skips them
+
+```bash
+docker logs the-hub-bot 2>&1 | jq -cR 'fromjson? | select(.level == "ERROR" or .level == "CRITICAL")'
+docker logs the-hub-bot 2>&1 | jq -cR 'fromjson? | select(.request_id == "tg-101")'
+docker logs the-hub-bot 2>&1 | jq -rR 'fromjson? | select(.stack) | .where, .stack'
 ```
+
+Alembic writes the same format to stderr, because its stdout is the result of the command.
 
 ### Important: Secrets NOT Logged
 
@@ -374,42 +389,24 @@ Verified in code:
 - ✓ JWT tokens — never logged
 - ✓ Full Postbox auth URLs — never logged (only error types)
 - ✓ `DATABASE_URL` — never logged, an error about it does not quote it
-- ✓ Errors — `hub_bot/logs.py` shows their type, the stack and known facts such as `SQLITE_BUSY` or an HTTP status, never
-  their text or SQL. `<message hidden>` means that the text is not a known one
+- ✓ Errors — `error_text` in `hub_bot/logs.py` shows only codes and known phrases, such as `SQLITE_BUSY` or an HTTP
+  status, never the text of an error, SQL or the names of columns. `<message hidden>` stands for everything else
+- ✓ Updates — aiogram writes them at `DEBUG`, so its level is never below `INFO`
 
 What this does not cover:
-- text passed to the logger ready-made, such as `f"{error}"`: pass the error itself, `logger.error("Failed: %s", error)`
-- an error inside a list or a dict
+- text passed to the logger ready-made, such as `f"{error}"`, and the `repr` of objects of aiogram
 - values written in the source code: a stack trace shows its lines. So no real data in migrations
+- what Python prints itself: an error in `__del__` or before the logs are set up
 - the watcher, which is a separate program
-
-#### Later: JSON logs with Hub Kit
-
-`hub_kit.logs.setup` of v1.4.0 replaces the handler and `sys.excepthook`, and with them the protection above. Its masks
-find secrets by their format or in the environment, not feedback or names. So keep both:
-
-```python
-class SafeJsonFormatter(SafeFormatter, JsonFormatter):
-    """JSON of Hub Kit without the text of errors."""
-
-
-hub_kit.logs.setup("hub-bot", version)
-handler = logging.getLogger().handlers[0]
-handler.setFormatter(SafeJsonFormatter("hub-bot", version, handler.formatter.masker))
-```
-
-- The order of the classes matters: `SafeFormatter` first
-- Uncaught errors then go through this formatter too. Alembic keeps `print_uncaught`
-- An error passed in `extra` is not covered: Hub Kit writes its text
-- Run `tests/test_log_privacy.py` against this formatter as well before the release
 
 Example safe logging:
 ```python
-# ✓ GOOD: Only error type (not token)
-logger.error("Failed to create Postbox auth token: %s", type(e).__name__)
+# ✓ GOOD: a constant message, the error itself
+logger.error("Failed to save feedback", exc_info=True)
+logger.info("Broadcast not delivered", extra={"error": error})
 
-# ✗ BAD (not in code): Would log secret
-# logger.error(f"Secret: {secret}")
+# ✗ BAD (not in code): ready text with everything the error quotes
+# logger.error(f"Failed: {error}")
 ```
 
 ### Log Rotation
@@ -687,7 +684,7 @@ TELEGRAM_BOT_TOKEN=<bot-token>
 
 ```bash
 # Deployment
-docker compose build
+APP_VERSION=$(git describe --tags --always) docker compose build  # the version in the logs
 docker compose up -d
 docker compose down
 
@@ -716,7 +713,7 @@ docker compose logs hub-bot
 
 1. **Missing TELEGRAM_BOT_TOKEN**
    ```
-   ERROR - TELEGRAM_BOT_TOKEN not found
+   {"timestamp": "…", "level": "CRITICAL", …, "message": "Wrong configuration", "error": "TELEGRAM_BOT_TOKEN not found…"}
    ```
    Fix: Set in `.env`, restart
 

@@ -33,6 +33,6 @@ async def devices_handler(message: Message, bot: Bot) -> None:
             message.chat.id,
             message_thread_id=message.message_thread_id,
         )
-    except Exception as error:
-        logger.error("Failed to send monitored Asahi device: %s", type(error).__name__, exc_info=True)
+    except Exception:
+        logger.error("Failed to send monitored Asahi device", exc_info=True)
         await message.answer("Не удалось проверить устройство. Попробуй позже.")

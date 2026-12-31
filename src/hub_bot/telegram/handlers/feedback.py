@@ -104,12 +104,12 @@ async def feedback_form_handler(message: Message, state: FSMContext, bot: Bot) -
                 app_id=app.slug,
                 message=message.text,
             )
-    except ValueError as error:
-        logger.error("Feedback validation error: %s", error)
+    except ValueError:
+        logger.error("Feedback validation error", exc_info=True)
         await message.reply("Ошибка при обработке обратной связи. Попробуй ещё раз.")
         return
-    except SQLAlchemyError as error:
-        logger.error("Failed to save feedback: %s", type(error).__name__, exc_info=True)
+    except SQLAlchemyError:
+        logger.error("Failed to save feedback", exc_info=True)
         await message.reply("Ошибка при сохранении обратной связи. Попробуй ещё раз.")
         return
 
@@ -123,8 +123,8 @@ async def feedback_form_handler(message: Message, state: FSMContext, bot: Bot) -
             chat_id=admin_id,
             text=f"💬 Feedback · {app.title}\n\n{message.text}\n\nFrom:\n{profile}",
         )
-    except Exception as error:
-        logger.error("Failed to notify admin about feedback id=%s: %s", feedback.id, type(error).__name__)
+    except Exception:
+        logger.error("Failed to notify admin about feedback", exc_info=True, extra={"feedback_id": feedback.id})
 
     await message.reply(f"Спасибо! Получила обратную связь по {app.title} 🙌")
     await state.clear()

@@ -14,6 +14,7 @@ SECRET = "SynthPassw0rd"
 
 DOCKER = f"""#!/bin/bash
 echo "$*" >> "$HOME/calls"
+case "$*" in *build*) echo "version=$APP_VERSION" >> "$HOME/calls" ;; esac
 case "$*" in
   *"alembic upgrade head"*) echo "{SECRET} in the migration" >&2; [ "$CASE" != migration ] ;;
   *"alembic current"*) echo "{SECRET} in stderr" >&2; echo "c4d8f2a6b1e3 (head)"; [ "$CASE" != silent ] ;;
@@ -69,6 +70,7 @@ def test_successful_deploy_shows_the_revision_and_no_logs(tmp_path: Path) -> Non
     assert "c4d8f2a6b1e3 (head)" in result.stdout
     assert SECRET not in result.stdout + result.stderr
     assert " logs" not in (tmp_path / "calls").read_text()
+    assert "version=v1.0.0" in (tmp_path / "calls").read_text()  # for the logs
 
 
 @pytest.mark.parametrize(

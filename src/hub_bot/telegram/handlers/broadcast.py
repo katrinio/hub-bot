@@ -45,8 +45,8 @@ async def broadcast_command_handler(message: Message) -> None:
     try:
         async with get_session() as session:
             recipients = await UserRepository.list_broadcast_recipients(session)
-    except SQLAlchemyError as error:
-        logger.error("Failed to count broadcast recipients: %s", type(error).__name__, exc_info=True)
+    except SQLAlchemyError:
+        logger.error("Failed to count broadcast recipients", exc_info=True)
         await message.answer("Не получилось получить список подписчиков. Попробуй позже.")
         return
 
@@ -89,8 +89,8 @@ async def send_broadcast(bot: Bot, from_chat_id: int, message_id: int, admin_id:
                 sent += 1
             await asyncio.sleep(SEND_INTERVAL_SECONDS)
         report = f"Рассылка завершена.\nДоставлено: {sent}\nНе доставлено: {len(recipients) - sent}"
-    except Exception as error:
-        logger.error("Broadcast failed: %s", type(error).__name__, exc_info=True)
+    except Exception:
+        logger.error("Broadcast failed", exc_info=True)
         report = "Рассылка прервалась из-за ошибки. Подробности в логах."
     await bot.send_message(admin_id, report)
 
@@ -104,7 +104,7 @@ async def _deliver(bot: Bot, chat_id: int, from_chat_id: int, message_id: int, k
             await asyncio.sleep(error.retry_after)
         except TelegramAPIError as error:
             # Usually the user blocked the bot or deleted their account.
-            logger.info("Broadcast not delivered: %s", type(error).__name__)
+            logger.info("Broadcast not delivered", extra={"error": error, "kind": type(error).__name__})
             return False
     return False
 
@@ -115,8 +115,8 @@ async def latest_news_handler(query: CallbackQuery, bot: Bot) -> None:
     try:
         async with get_session() as session:
             news = await BroadcastRepository.get_latest(session)
-    except SQLAlchemyError as error:
-        logger.error("Failed to load latest news: %s", type(error).__name__, exc_info=True)
+    except SQLAlchemyError:
+        logger.error("Failed to load latest news", exc_info=True)
         await query.answer("Не получилось загрузить новость. Попробуй позже.", show_alert=True)
         return
     if not news:
@@ -129,9 +129,9 @@ async def latest_news_handler(query: CallbackQuery, bot: Bot) -> None:
     header = await query.message.answer(f"📣 Последняя новость от {news.created_at:%d.%m.%Y}")
     try:
         await bot.copy_message(query.message.chat.id, news.from_chat_id, news.message_id)
-    except TelegramAPIError as error:
+    except TelegramAPIError:
         # Usually the admin deleted the original message.
-        logger.warning("Latest news not copied: %s", type(error).__name__)
+        logger.warning("Latest news not copied", exc_info=True)
         await header.edit_text("Не получилось показать последнюю новость.")
 
 
@@ -143,8 +143,8 @@ async def announcements_handler(message: Message) -> None:
     try:
         async with get_session() as session:
             user = await UserRepository.get_by_telegram_id(session, message.from_user.id)
-    except SQLAlchemyError as error:
-        logger.error("Failed to load subscription: %s", type(error).__name__, exc_info=True)
+    except SQLAlchemyError:
+        logger.error("Failed to load subscription", exc_info=True)
         await message.answer("Не получилось загрузить настройки. Попробуй позже.")
         return
     enabled = user.broadcast_enabled if user else True
@@ -156,8 +156,8 @@ async def subscription_handler(query: CallbackQuery, callback_data: BroadcastSub
     try:
         async with get_session() as session:
             await UserRepository.set_broadcast_enabled(session, query.from_user.id, callback_data.enabled)
-    except SQLAlchemyError as error:
-        logger.error("Failed to update subscription: %s", type(error).__name__, exc_info=True)
+    except SQLAlchemyError:
+        logger.error("Failed to update subscription", exc_info=True)
         await query.answer("Не получилось сохранить. Попробуй позже.", show_alert=True)
         return
 

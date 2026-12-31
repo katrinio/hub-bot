@@ -43,11 +43,11 @@ class DeviceCatalog:
     async def _refresh(self) -> list[DeviceRecord]:
         try:
             records = await self._fetcher()
-        except OSError as error:
+        except OSError:
             if self._records is None:
                 raise
             self._expires_at = self._clock() + self._failure_retry_seconds
-            logger.warning("Asahi device refresh failed; using last-known-good data: %s", type(error).__name__)
+            logger.warning("Asahi device refresh failed; using last-known-good data", exc_info=True)
             return list(self._records)
 
         if not records:

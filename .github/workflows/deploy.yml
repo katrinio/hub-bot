@@ -84,6 +84,7 @@ jobs:
             infisical_compose config --quiet
             mkdir -p data/watcher
 
+            export APP_VERSION="$REF"  # for the logs
             infisical_compose build
 
             # The log of this workflow is public: only the state goes there, the details stay on the server.

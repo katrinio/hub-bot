@@ -49,9 +49,9 @@ class UserTrackingMiddleware(BaseMiddleware):
                     language_code=from_user.language_code,
                 )
             return True
-        except SQLAlchemyError as error:
-            logger.error("Failed to track user: %s", type(error).__name__, exc_info=True)
+        except SQLAlchemyError:
+            logger.error("Failed to track user", exc_info=True)
             return False
-        except Exception as error:
-            logger.error("Unexpected error tracking user: %s", type(error).__name__, exc_info=True)
+        except Exception:
+            logger.error("Unexpected error tracking user", exc_info=True)
             return False

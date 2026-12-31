@@ -120,4 +120,4 @@ def ensure_db_directory() -> None:
     if url.get_backend_name() == "sqlite" and url.database:
         db_dir = Path(url.database).parent
         db_dir.mkdir(parents=True, exist_ok=True)
-        logger.info("Ensured SQLite directory exists: %s", db_dir)
+        logger.info("Ensured SQLite directory exists", extra={"directory": db_dir})

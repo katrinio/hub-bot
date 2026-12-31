@@ -10,7 +10,7 @@ from hub_bot.logs import setup_logging
 from hub_bot.telegram.bot import create_bot, create_dispatcher
 
 setup_logging()
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("hub_bot")  # not __main__
 
 
 async def main() -> None:
@@ -26,7 +26,7 @@ async def main() -> None:
         # Ensure database directory exists before the first connection
         ensure_db_directory()
     except ConfigError as e:
-        logger.error(str(e))
+        logger.critical("Wrong configuration", extra={"error": e})
         sys.exit(1)
 
     bot = await create_bot(token)
