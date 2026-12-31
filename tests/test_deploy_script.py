@@ -1,6 +1,8 @@
 """Runs the script of the deploy workflow with stand-ins for the tools of the server. Its log is public."""
 
 import os
+import re
+import stat
 import subprocess
 import textwrap
 from pathlib import Path
@@ -87,9 +89,30 @@ def test_failed_deploy_says_what_happened_and_where_to_look(case: str, error: st
     assert SECRET not in result.stdout + result.stderr
 
 
-def test_failed_migration_keeps_its_details_private_on_the_server(tmp_path: Path) -> None:
-    _deploy(tmp_path, "migration")
+@pytest.mark.parametrize("earlier_rights", [None, 0o644, 0o666, 0o400])
+def test_failed_migration_keeps_its_details_private_on_the_server(earlier_rights: int | None, tmp_path: Path) -> None:
     log = tmp_path / "hub-bot-alembic.log"
+    if earlier_rights is not None:
+        log.write_text("from an earlier deploy")
+        log.chmod(earlier_rights)
+    _deploy(tmp_path, "migration")
     assert SECRET in log.read_text()
-    assert log.stat().st_mode & 0o077 == 0
+    assert "earlier deploy" not in log.read_text()
+    assert stat.S_IMODE(log.stat().st_mode) == 0o600
     assert " up -d" not in (tmp_path / "calls").read_text()
+
+
+def test_manual_commands_make_the_log_private_first(tmp_path: Path) -> None:
+    guide = (ROOT / "docs" / "deployment.md").read_text()
+    lines = [line for line in re.findall(r"```bash\n(.*?)```", guide, re.DOTALL) if "hub-bot-alembic.log" in line]
+    assert len(lines) == 1
+    first, *others = [line for line in lines[0].splitlines() if "hub-bot-alembic.log" in line]
+    log = tmp_path / "hub-bot-alembic.log"
+    log.write_text("from an earlier deploy")
+    log.chmod(0o644)
+
+    subprocess.run(["bash", "-c", first], env={"PATH": os.environ["PATH"], "HOME": str(tmp_path)}, check=True)
+
+    assert stat.S_IMODE(log.stat().st_mode) == 0o600
+    assert others
+    assert all(">> ~/hub-bot-alembic.log" in line for line in others)

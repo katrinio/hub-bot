@@ -1,9 +1,13 @@
 """Nothing secret or personal in the logs of the bot and of Alembic. All values are synthetic."""
 
 import asyncio
+import errno
 import io
 import logging
 import os
+import socket
+import sqlite3
+import ssl
 import subprocess
 import sys
 from collections.abc import AsyncIterator, Iterator
@@ -14,7 +18,7 @@ from unittest.mock import AsyncMock, Mock
 
 import aiohttp
 import pytest
-from aiogram.exceptions import TelegramForbiddenError, TelegramNetworkError, TelegramRetryAfter
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramNetworkError, TelegramRetryAfter
 from aiogram.methods import SendMessage
 from aiogram.types import Chat, Message, Update, User
 from sqlalchemy import insert, select, text
@@ -30,6 +34,7 @@ ROOT = Path(__file__).parents[1]
 SECRET = "SynthPassw0rd"
 USER_ID = 777000777
 PERSONAL = "SynthFeedbackText"
+NAME = "Ada-Synth"  # has no format that a mask could find
 TOKEN = "SynthTokenSynthTokenSynthToken12345"
 TELEGRAM_URL = f"https://api.telegram.org/bot1234567890:{TOKEN}/sendMessage"
 WRONG_URLS = [
@@ -177,8 +182,7 @@ async def test_failed_feedback_shows_the_reason_and_no_values(output: io.StringI
     assert PERSONAL not in written
     assert str(USER_ID) not in written
     # Enough to find the cause:
-    assert "IntegrityError: FOREIGN KEY constraint failed" in written
-    assert "[SQL: INSERT INTO feedback" in written
+    assert "IntegrityError: SQLITE_CONSTRAINT_FOREIGNKEY: FOREIGN KEY constraint failed" in written
     assert "repositories.py" in written
 
 
@@ -194,7 +198,7 @@ async def test_driver_message_with_a_stored_value_is_hidden(output: io.StringIO,
     await _log_failure(read_broken_text)
 
     assert PERSONAL not in output.getvalue()
-    assert f"OperationalError: {logs.HIDDEN}" in output.getvalue()
+    assert f"OperationalError: sqlite3: {logs.HIDDEN}" in output.getvalue()
 
 
 async def test_parameters_are_hidden_without_the_formatter_too(database: None) -> None:
@@ -204,9 +208,9 @@ async def test_parameters_are_hidden_without_the_formatter_too(database: None) -
     assert PERSONAL not in str(caught.value)
 
 
-async def test_missing_table_is_named(output: io.StringIO, database: None) -> None:
+async def test_missing_table_is_reported(output: io.StringIO, database: None) -> None:
     await _log_failure(lambda session: session.execute(text("SELECT * FROM synthetic_table")))
-    assert "no such table: synthetic_table" in output.getvalue()
+    assert "SQLITE_ERROR: no such table" in output.getvalue()
 
 
 def test_alembic_hides_the_values_of_a_failed_migration(tmp_path: Path) -> None:
@@ -236,7 +240,6 @@ except Exception as error:
 
     assert result.returncode != 0
     assert "NOT NULL constraint failed: feedback." in result.stderr
-    assert "[SQL: INSERT INTO feedback" in result.stderr
     assert "plain text:" in result.stdout
     assert PERSONAL not in result.stdout + result.stderr
     assert str(USER_ID) not in result.stdout + result.stderr
@@ -245,32 +248,78 @@ except Exception as error:
 def test_alembic_says_why_it_cannot_open_the_database(tmp_path: Path) -> None:
     result = _alembic(tmp_path, f"sqlite+aiosqlite:///{tmp_path}/missing/hub.db")
     assert result.returncode != 0
-    assert "OperationalError: unable to open database file" in result.stderr
+    assert "OperationalError: SQLITE_CANTOPEN: unable to open database file" in result.stderr
     assert list(tmp_path.iterdir()) == []
 
 
 # --- Errors of others
 
 
+SEND = SendMessage(chat_id=USER_ID, text=PERSONAL)
+CONNECTION = SimpleNamespace(host=NAME, port=443, ssl=True, is_ssl=True)
+RESPONSE = SimpleNamespace(real_url=TELEGRAM_URL)
+
+
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
-        (ConnectionRefusedError(61, "Connection refused"), "Connection refused"),
-        (TelegramNetworkError(SendMessage(chat_id=1, text="x"), "timeout"), "timeout"),
+        # What helps to find the cause stays.
         (ConfigError("DATABASE_URL not found"), "DATABASE_URL not found"),
-        (TelegramRetryAfter(SendMessage(chat_id=USER_ID, text=PERSONAL), "x", 5), "in chat <id>. Retry in 5 seconds"),
-        (aiohttp.InvalidURL(TELEGRAM_URL), "/bot<token>/sendMessage"),
-        (TelegramNetworkError(SendMessage(chat_id=1, text="x"), f"InvalidURL: {TELEGRAM_URL}"), "/bot<token>/"),
-        (ValueError(PERSONAL), logs.HIDDEN),
+        (ConnectionRefusedError(errno.ECONNREFUSED, NAME), "ECONNREFUSED: Connection refused"),
+        (FileNotFoundError(errno.ENOENT, NAME, f"/data/{NAME}"), "ENOENT: No such file or directory"),
+        (socket.gaierror(8, NAME), "host name not found"),
+        (ssl.SSLError(1, NAME), "TLS failed"),
+        (
+            aiohttp.ClientConnectorError(CONNECTION, OSError(errno.ECONNRESET, NAME)),
+            "ECONNRESET: Connection reset by peer",
+        ),  # type: ignore[arg-type]
+        (aiohttp.ClientConnectorError(CONNECTION, socket.gaierror(8, NAME)), "host name not found"),  # type: ignore[arg-type]
+        (aiohttp.ClientResponseError(RESPONSE, (), status=403, message=NAME), "HTTP status 403"),  # type: ignore[arg-type]
+        (TelegramRetryAfter(SEND, NAME, 5), "SendMessage: retry after 5 seconds"),
+        (
+            TelegramForbiddenError(SEND, f"{NAME} bot was blocked by the user"),
+            "SendMessage: bot was blocked by the user",
+        ),
+        (TelegramBadRequest(SEND, f"can't parse entities: tag {NAME}"), "SendMessage: can't parse entities"),
+        (TelegramNetworkError(SEND, "Request timeout error"), "SendMessage: Request timeout error"),
+        # Any other text does not.
+        (OSError(NAME), logs.HIDDEN),
+        (OSError(99999, NAME), logs.HIDDEN),
+        (TelegramBadRequest(SEND, NAME), f"SendMessage: {logs.HIDDEN}"),
+        (TelegramNetworkError(SEND, f"InvalidURL: {TELEGRAM_URL}"), f"SendMessage: {logs.HIDDEN}"),
+        (aiohttp.InvalidURL(TELEGRAM_URL), logs.HIDDEN),
+        (aiohttp.ClientPayloadError(NAME), logs.HIDDEN),
+        (sqlite3.OperationalError(NAME), f"sqlite3: {logs.HIDDEN}"),
+        (sqlite3.IntegrityError(f"UNIQUE constraint failed: users.name = {NAME}"), f"sqlite3: {logs.HIDDEN}"),
+        (ValueError(NAME), logs.HIDDEN),
         (KeyError(USER_ID), logs.HIDDEN),
     ],
 )
-def test_known_errors_keep_their_message_and_others_do_not(error: Exception, expected: str) -> None:
-    message = logs.safe_message(error)
-    assert expected in message
-    assert PERSONAL not in message
-    assert str(USER_ID) not in message
-    assert TOKEN not in message
+def test_an_error_shows_facts_and_not_its_text(error: Exception, expected: str) -> None:
+    error.add_note(NAME)
+    assert logs.safe_message(error) == expected
+    written = logs.format_error(error)
+    for value in (NAME, PERSONAL, TOKEN, str(USER_ID)):
+        assert value not in written
+
+
+@pytest.mark.parametrize(
+    ("query", "parameters", "expected"),
+    [
+        ("SELECT json_extract('{}', :value)", {"value": NAME}, logs.HIDDEN),  # the engine quotes the parameter
+        (f'SELECT "{NAME}" FROM users WHERE [{NAME}] = 1', {}, "no such column"),
+        (f"SELECT 1 '{NAME}' '{NAME}'", {}, "syntax error"),
+        (f"INSERT INTO nowhere VALUES ('{NAME}', {USER_ID}) /* {NAME} */", {}, "no such table"),
+        (f"INSERT INTO users (telegram_id) SELECT '{NAME}'", {}, "NOT NULL constraint failed: users.created_at"),
+    ],
+)
+async def test_values_written_in_the_sql_are_hidden(
+    query: str, parameters: dict[str, str], expected: str, output: io.StringIO, database: None
+) -> None:
+    await _log_failure(lambda session: session.execute(text(query), parameters))
+    assert NAME not in output.getvalue()
+    assert str(USER_ID) not in output.getvalue()
+    assert expected in output.getvalue()
 
 
 def test_every_error_of_a_chain_is_safe(output: io.StringIO) -> None:
@@ -281,7 +330,7 @@ def test_every_error_of_a_chain_is_safe(output: io.StringIO) -> None:
             except ValueError as error:
                 raise KeyError(f"second {SECRET}") from error
         except KeyError:
-            raise OSError("disk is full")
+            raise OSError(errno.ENOSPC, SECRET)
 
     try:
         fail()
@@ -290,12 +339,13 @@ def test_every_error_of_a_chain_is_safe(output: io.StringIO) -> None:
 
     written = output.getvalue()
     assert SECRET not in written
-    assert [name in written for name in ("ValueError", "KeyError", "OSError: disk is full")] == [True] * 3
+    assert [name in written for name in ("ValueError", "KeyError", "OSError: ENOSPC")] == [True] * 3
 
 
 def test_error_as_an_argument_is_safe(output: io.StringIO) -> None:
     # aiogram does this for every unhandled error.
     logging.getLogger("aiogram.event").error("Cause exception\n%s: %s", "ValueError", ValueError(PERSONAL))
+    logging.getLogger("test").error(ValueError(PERSONAL))
     assert PERSONAL not in output.getvalue()
 
 

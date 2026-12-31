@@ -94,7 +94,7 @@ jobs:
               exit 1
             }
             alembic_log="$HOME/hub-bot-alembic.log"
-            (umask 077 && : > "$alembic_log")
+            install -m 600 /dev/null "$alembic_log"  # replaces an earlier file with its rights
 
             infisical_compose run --rm hub-bot alembic upgrade head > "$alembic_log" 2>&1 \
               || fail "migration failed, the earlier container was not touched" "cat $alembic_log"

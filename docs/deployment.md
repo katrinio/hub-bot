@@ -232,7 +232,8 @@ test -s .env
 mkdir -p data/watcher
 
 docker compose build
-docker compose run --rm hub-bot alembic upgrade head > ~/hub-bot-alembic.log 2>&1
+install -m 600 /dev/null ~/hub-bot-alembic.log  # only the owner may read it, also if the file was there already
+docker compose run --rm hub-bot alembic upgrade head >> ~/hub-bot-alembic.log 2>&1
 docker compose up -d --remove-orphans
 
 sleep 5
@@ -373,8 +374,34 @@ Verified in code:
 - ✓ JWT tokens — never logged
 - ✓ Full Postbox auth URLs — never logged (only error types)
 - ✓ `DATABASE_URL` — never logged, an error about it does not quote it
-- ✓ Telegram IDs, feedback and SQL values — `hub_bot/logs.py` keeps the message of an error only if it cannot quote them.
-  Do not pass such values to the logger yourself: it does not search the text of a message
+- ✓ Errors — `hub_bot/logs.py` shows their type, the stack and known facts such as `SQLITE_BUSY` or an HTTP status, never
+  their text or SQL. `<message hidden>` means that the text is not a known one
+
+What this does not cover:
+- text passed to the logger ready-made, such as `f"{error}"`: pass the error itself, `logger.error("Failed: %s", error)`
+- an error inside a list or a dict
+- values written in the source code: a stack trace shows its lines. So no real data in migrations
+- the watcher, which is a separate program
+
+#### Later: JSON logs with Hub Kit
+
+`hub_kit.logs.setup` of v1.4.0 replaces the handler and `sys.excepthook`, and with them the protection above. Its masks
+find secrets by their format or in the environment, not feedback or names. So keep both:
+
+```python
+class SafeJsonFormatter(SafeFormatter, JsonFormatter):
+    """JSON of Hub Kit without the text of errors."""
+
+
+hub_kit.logs.setup("hub-bot", version)
+handler = logging.getLogger().handlers[0]
+handler.setFormatter(SafeJsonFormatter("hub-bot", version, handler.formatter.masker))
+```
+
+- The order of the classes matters: `SafeFormatter` first
+- Uncaught errors then go through this formatter too. Alembic keeps `print_uncaught`
+- An error passed in `extra` is not covered: Hub Kit writes its text
+- Run `tests/test_log_privacy.py` against this formatter as well before the release
 
 Example safe logging:
 ```python

@@ -72,7 +72,7 @@ docker compose up -d
 - A path needs three slashes: `sqlite+aiosqlite:///./data/hub.db`
 
 #### "<message hidden>" in a stack trace
-- The text of this error may hold personal data or a secret. Use its type, the stack trace and the SQL next to it
+- The text of this error may hold personal data or a secret. Use its type and the stack trace
 
 #### "Database is locked"
 - Ensure only one container instance running: `docker compose ps`
