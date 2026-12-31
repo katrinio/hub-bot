@@ -1,6 +1,9 @@
 services:
   hub-bot:
-    build: .
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-unknown}
     image: the-hub-bot:latest
     container_name: the-hub-bot
     restart: unless-stopped
@@ -14,6 +17,7 @@ services:
     environment:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN must be set}
       GITHUB_PR_TOKEN: ${GITHUB_PR_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - ./data:/app/data
     logging:

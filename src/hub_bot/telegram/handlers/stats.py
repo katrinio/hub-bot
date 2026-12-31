@@ -37,6 +37,6 @@ async def stats_handler(message: Message) -> None:
             f"Новых за 7 дней: {new_7_days}\n"
             f"Активных за 7 дней: {active_7_days}"
         )
-    except Exception as error:
-        logger.error("Error generating stats: %s", type(error).__name__, exc_info=True)
+    except Exception:
+        logger.error("Error generating stats", exc_info=True)
         await message.answer("Ошибка при получении статистики. Попробуйте позже.")

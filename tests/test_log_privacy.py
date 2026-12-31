@@ -3,24 +3,29 @@
 import asyncio
 import errno
 import io
+import json
 import logging
 import os
+import re
 import socket
 import sqlite3
 import ssl
 import subprocess
 import sys
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, Mock
 
 import aiohttp
 import pytest
+import sqlalchemy
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramNetworkError, TelegramRetryAfter
 from aiogram.methods import SendMessage
 from aiogram.types import Chat, Message, Update, User
+from hub_kit.logs import HIDDEN
 from sqlalchemy import insert, select, text
 
 from hub_bot import logs
@@ -30,6 +35,7 @@ from hub_bot.db.repositories import FeedbackRepository
 from hub_bot.telegram.handlers import broadcast
 from hub_bot.telegram.middleware import UserTrackingMiddleware
 
+Records = Callable[[], list[dict[str, Any]]]
 ROOT = Path(__file__).parents[1]
 SECRET = "SynthPassw0rd"
 USER_ID = 777000777
@@ -45,33 +51,6 @@ WRONG_URLS = [
 ]
 
 
-@pytest.fixture
-def output() -> Iterator[io.StringIO]:
-    """What the real handler of the bot writes."""
-    stream = io.StringIO()
-    handler = logging.StreamHandler(stream)
-    handler.setFormatter(logs.SafeFormatter("%(name)s - %(message)s"))
-    root = logging.getLogger()
-    level = root.level
-    root.addHandler(handler)
-    root.setLevel(logging.INFO)
-    yield stream
-    root.removeHandler(handler)
-    root.setLevel(level)
-
-
-@pytest.fixture
-async def database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path}/hub.db")
-    await connection.init_db()
-    engine = connection._state.async_engine
-    assert engine is not None
-    async with engine.begin() as open_connection:
-        await open_connection.run_sync(models.Base.metadata.create_all)
-    yield
-    await connection.close_db()
-
-
 def _run(directory: Path, url: str, *command: str) -> subprocess.CompletedProcess[str]:
     environment = {
         "PATH": os.environ["PATH"],
@@ -80,10 +59,21 @@ def _run(directory: Path, url: str, *command: str) -> subprocess.CompletedProces
         "DATABASE_URL": url,
         "TELEGRAM_BOT_TOKEN": "synthetic",
         "ADMIN_TELEGRAM_ID": "",
+        "APP_VERSION": "v0.0.1",
     }
     return subprocess.run(
         [sys.executable, "-m", *command], cwd=directory, env=environment, capture_output=True, text=True, check=False
     )
+
+
+def _records(text: str) -> list[dict[str, Any]]:
+    """Every line has to be JSON with the fields of the standard."""
+    records = [json.loads(line) for line in text.splitlines()]
+    required = {"timestamp", "level", "service", "version", "component", "message"}
+    for record in records:
+        assert record.keys() >= required
+        assert (record["service"], record["version"]) == ("hub-bot", "v0.0.1")
+    return records
 
 
 def _alembic(directory: Path, url: str) -> subprocess.CompletedProcess[str]:
@@ -115,7 +105,14 @@ def _start_all(directory: Path, urls: list[str]) -> list[subprocess.CompletedPro
 def test_wrong_address_stops_the_start_without_a_trace_of_it(tmp_path: Path) -> None:
     for result in _start_all(tmp_path, WRONG_URLS):
         assert result.returncode != 0
-        assert "DATABASE_URL is not a valid database URL" in result.stderr
+        record = _records(result.stdout + result.stderr)[-1]  # after a warning about the short password
+        assert record["level"] == "CRITICAL"
+        if record["component"] == "hub_bot":  # it catches the error, Alembic does not
+            assert record["error"] == "DATABASE_URL is not a valid database URL"
+        else:
+            assert record["component"] == "hub_kit.logs"
+            assert record["stack"].endswith("ConfigError: DATABASE_URL is not a valid database URL")
+            assert record["where"].startswith("src/hub_bot/config.py:")
         for part in (SECRET, "synthuser", "synthhost", "synthdb"):
             assert part not in result.stdout + result.stderr
     assert list(tmp_path.iterdir()) == []
@@ -129,7 +126,10 @@ def test_other_database_shows_only_the_kind_of_error(tmp_path: Path) -> None:
     kinds = ["NoSuchModuleError", "ModuleNotFoundError", "NoSuchModuleError"]
     for result, kind in zip(results, kinds * 2, strict=True):
         assert result.returncode != 0
-        assert f"{kind}: {logs.HIDDEN}" in result.stderr  # nobody catches this error
+        # Nobody catches this error. The bot writes to stdout, Alembic to stderr.
+        (record,) = _records(result.stdout + result.stderr)
+        assert (record["level"], record["error_type"]) == ("CRITICAL", kind)
+        assert record["stack"].endswith(f"{kind}: {HIDDEN}")
         assert SECRET not in result.stdout + result.stderr
         assert "synthuser" not in result.stdout + result.stderr
     assert list(tmp_path.iterdir()) == []
@@ -182,8 +182,17 @@ async def test_failed_feedback_shows_the_reason_and_no_values(output: io.StringI
     assert PERSONAL not in written
     assert str(USER_ID) not in written
     # Enough to find the cause:
-    assert "IntegrityError: SQLITE_CONSTRAINT_FOREIGNKEY: FOREIGN KEY constraint failed" in written
-    assert "repositories.py" in written
+    assert "IntegrityError: SQLITE_CONSTRAINT_FOREIGNKEY" in written
+    assert '"where": "src/hub_bot/db/repositories.py:' in written
+
+
+def test_where_is_our_code_and_not_a_library(records: Records, monkeypatch: pytest.MonkeyPatch) -> None:
+    # As with a .venv inside the project.
+    monkeypatch.setattr(logs, "_ROOT", f"{Path(sqlalchemy.__file__).parents[2]}/")
+    with pytest.raises(sqlalchemy.exc.ArgumentError) as error:
+        sqlalchemy.make_url("")
+    logging.getLogger("test").error("Failed", exc_info=error.value)
+    assert "where" not in records()[0]
 
 
 async def test_driver_message_with_a_stored_value_is_hidden(output: io.StringIO, database: None) -> None:
@@ -198,7 +207,7 @@ async def test_driver_message_with_a_stored_value_is_hidden(output: io.StringIO,
     await _log_failure(read_broken_text)
 
     assert PERSONAL not in output.getvalue()
-    assert f"OperationalError: sqlite3: {logs.HIDDEN}" in output.getvalue()
+    assert f"OperationalError: {HIDDEN}" in output.getvalue()
 
 
 async def test_parameters_are_hidden_without_the_formatter_too(database: None) -> None:
@@ -239,8 +248,9 @@ except Exception as error:
     result = _run(tmp_path, url, "failing", str(USER_ID), PERSONAL)  # not in the script: a trace shows its lines
 
     assert result.returncode != 0
-    assert "NOT NULL constraint failed: feedback." in result.stderr
-    assert "plain text:" in result.stdout
+    assert _records(result.stderr)[-1]["stack"].endswith("IntegrityError: SQLITE_CONSTRAINT_NOTNULL")
+    assert result.stdout.startswith("plain text:")
+    assert '{"timestamp"' not in result.stdout
     assert PERSONAL not in result.stdout + result.stderr
     assert str(USER_ID) not in result.stdout + result.stderr
 
@@ -248,8 +258,22 @@ except Exception as error:
 def test_alembic_says_why_it_cannot_open_the_database(tmp_path: Path) -> None:
     result = _alembic(tmp_path, f"sqlite+aiosqlite:///{tmp_path}/missing/hub.db")
     assert result.returncode != 0
-    assert "OperationalError: SQLITE_CANTOPEN: unable to open database file" in result.stderr
+    assert _records(result.stderr)[-1]["stack"].endswith("OperationalError: SQLITE_CANTOPEN")
+    assert result.stdout == ""
     assert list(tmp_path.iterdir()) == []
+
+
+def test_alembic_current_prints_only_the_revision(tmp_path: Path) -> None:
+    url = f"sqlite+aiosqlite:///{tmp_path}/hub.db"
+    upgrade = _alembic(tmp_path, url)
+    assert (upgrade.returncode, upgrade.stdout) == (0, "")
+    assert "Running upgrade" in _records(upgrade.stderr)[-1]["message"]
+
+    # The deploy shows this stdout in a public log.
+    current = _run(tmp_path, url, "alembic", "-c", str(ROOT / "alembic.ini"), "current")
+    assert current.returncode == 0
+    assert re.fullmatch(r"[0-9a-f]{12} \(head\)\n", current.stdout)
+    assert _records(current.stderr)
 
 
 # --- Errors of others
@@ -283,22 +307,29 @@ RESPONSE = SimpleNamespace(real_url=TELEGRAM_URL)
         (TelegramBadRequest(SEND, f"can't parse entities: tag {NAME}"), "SendMessage: can't parse entities"),
         (TelegramNetworkError(SEND, "Request timeout error"), "SendMessage: Request timeout error"),
         # Any other text does not.
-        (OSError(NAME), logs.HIDDEN),
-        (OSError(99999, NAME), logs.HIDDEN),
-        (TelegramBadRequest(SEND, NAME), f"SendMessage: {logs.HIDDEN}"),
-        (TelegramNetworkError(SEND, f"InvalidURL: {TELEGRAM_URL}"), f"SendMessage: {logs.HIDDEN}"),
-        (aiohttp.InvalidURL(TELEGRAM_URL), logs.HIDDEN),
-        (aiohttp.ClientPayloadError(NAME), logs.HIDDEN),
-        (sqlite3.OperationalError(NAME), f"sqlite3: {logs.HIDDEN}"),
-        (sqlite3.IntegrityError(f"UNIQUE constraint failed: users.name = {NAME}"), f"sqlite3: {logs.HIDDEN}"),
-        (ValueError(NAME), logs.HIDDEN),
-        (KeyError(USER_ID), logs.HIDDEN),
+        (OSError(NAME), HIDDEN),
+        (OSError(99999, NAME), HIDDEN),
+        (TelegramBadRequest(SEND, NAME), f"SendMessage: {HIDDEN}"),
+        (TelegramNetworkError(SEND, f"InvalidURL: {TELEGRAM_URL}"), f"SendMessage: {HIDDEN}"),
+        (aiohttp.InvalidURL(TELEGRAM_URL), HIDDEN),
+        (aiohttp.ClientPayloadError(NAME), HIDDEN),
+        (sqlite3.OperationalError(NAME), HIDDEN),
+        (sqlite3.IntegrityError(f"UNIQUE constraint failed: users.{NAME}"), HIDDEN),
+        (ValueError(NAME), HIDDEN),
+        (KeyError(USER_ID), HIDDEN),
     ],
 )
-def test_an_error_shows_facts_and_not_its_text(error: Exception, expected: str) -> None:
+def test_an_error_shows_facts_and_not_its_text(
+    error: Exception, expected: str, output: io.StringIO, records: Records
+) -> None:
     error.add_note(NAME)
-    assert logs.safe_message(error) == expected
-    written = logs.format_error(error)
+    log = logging.getLogger("test")
+    log.error("Failed: %s", error, exc_info=error, extra={"error": error, "more": {"errors": [error]}})
+    (record,) = records()
+    assert (record["message"], record["error"]) == (f"Failed: {expected}", expected)
+    assert record["more"] == {"errors": [expected]}
+    assert record["stack"].endswith(f"{type(error).__name__}: {expected}")
+    written = output.getvalue()
     for value in (NAME, PERSONAL, TOKEN, str(USER_ID)):
         assert value not in written
 
@@ -306,11 +337,11 @@ def test_an_error_shows_facts_and_not_its_text(error: Exception, expected: str) 
 @pytest.mark.parametrize(
     ("query", "parameters", "expected"),
     [
-        ("SELECT json_extract('{}', :value)", {"value": NAME}, logs.HIDDEN),  # the engine quotes the parameter
+        ("SELECT json_extract('{}', :value)", {"value": NAME}, HIDDEN),  # the engine quotes the parameter
         (f'SELECT "{NAME}" FROM users WHERE [{NAME}] = 1', {}, "no such column"),
         (f"SELECT 1 '{NAME}' '{NAME}'", {}, "syntax error"),
         (f"INSERT INTO nowhere VALUES ('{NAME}', {USER_ID}) /* {NAME} */", {}, "no such table"),
-        (f"INSERT INTO users (telegram_id) SELECT '{NAME}'", {}, "NOT NULL constraint failed: users.created_at"),
+        (f"INSERT INTO users (telegram_id) SELECT '{NAME}'", {}, "SQLITE_CONSTRAINT_NOTNULL"),
     ],
 )
 async def test_values_written_in_the_sql_are_hidden(
@@ -356,7 +387,9 @@ def test_text_cached_by_another_handler_is_not_reused(output: io.StringIO) -> No
         record = logging.getLogger("test").makeRecord("test", logging.ERROR, "", 0, "Failed", (), sys.exc_info())
     logging.Formatter().format(record)
     assert PERSONAL in (record.exc_text or "")
-    assert PERSONAL not in logs.SafeFormatter().format(record)
+    logging.getLogger("test").handle(record)
+    assert "ValueError" in output.getvalue()
+    assert PERSONAL not in output.getvalue()
 
 
 async def test_lost_task_is_safe(output: io.StringIO) -> None:
@@ -386,6 +419,7 @@ async def test_logs_do_not_name_users(output: io.StringIO, monkeypatch: pytest.M
 
     written = output.getvalue()
     assert "tracking user" in written
-    assert "Broadcast not delivered: TelegramForbiddenError" in written
+    assert '"Broadcast not delivered"' in written
+    assert "SendMessage: bot was blocked by the user" in written
     assert str(USER_ID) not in written
     assert PERSONAL not in written

@@ -36,6 +36,10 @@ ENV PYTHONPATH=/app/src
 
 USER appuser
 
+# Last, as it changes with every release
+ARG APP_VERSION=unknown
+ENV APP_VERSION=$APP_VERSION
+
 # Diagnostics and startup
 CMD ["sh", "-c", "set -e; \
   echo 'DATABASE_URL check:'; \

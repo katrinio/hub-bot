@@ -1,6 +1,5 @@
 # Add src to path so we can import hub_bot modules
 import sys
-from logging.config import fileConfig
 from pathlib import Path
 
 from sqlalchemy import engine_from_config, pool
@@ -12,19 +11,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from hub_bot.config import get_database_url
 from hub_bot.db.models import Base
-from hub_bot.logs import print_uncaught
+from hub_bot.logs import setup_logging
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 
-# Alembic lets an error through, and Python would print it with values.
-sys.excepthook = print_uncaught
-
-# Interpret the config file for Python logging.
-# This line sets up loggers basically.
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+# Not to stdout: "alembic current" prints its result there, and the deploy shows it in a public log.
+setup_logging(stream=sys.stderr)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
