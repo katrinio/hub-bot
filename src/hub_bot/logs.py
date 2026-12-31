@@ -14,6 +14,7 @@ from aiogram.exceptions import TelegramAPIError
 from hub_bot.config import ConfigError
 
 HIDDEN = "<message hidden>"
+_TOKEN = re.compile(r"\d{6,}:[\w-]{30,}")  # of a bot, it is in every Telegram URL
 _ID = re.compile(r"\d{6,}")
 
 
@@ -24,7 +25,7 @@ def safe_message(error: BaseException) -> str:
     if hasattr(error, "sqlite_errorname") or isinstance(
         error, ConfigError | OSError | aiohttp.ClientError | TelegramAPIError
     ):
-        return _ID.sub("<id>", str(error))  # aiogram names the chat
+        return _ID.sub("<id>", _TOKEN.sub("<token>", str(error)))  # aiogram names the chat
     return HIDDEN
 
 

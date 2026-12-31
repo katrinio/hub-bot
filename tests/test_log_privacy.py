@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import aiohttp
 import pytest
 from aiogram.exceptions import TelegramForbiddenError, TelegramNetworkError, TelegramRetryAfter
 from aiogram.methods import SendMessage
@@ -29,6 +30,8 @@ ROOT = Path(__file__).parents[1]
 SECRET = "SynthPassw0rd"
 USER_ID = 777000777
 PERSONAL = "SynthFeedbackText"
+TOKEN = "SynthTokenSynthTokenSynthToken12345"
+TELEGRAM_URL = f"https://api.telegram.org/bot1234567890:{TOKEN}/sendMessage"
 WRONG_URLS = [
     SECRET,
     f"postgresql+asyncpg://synthuser:pw@synthhost:{SECRET}/synthdb",
@@ -222,7 +225,11 @@ def migrate(self, **_):
     )
 
 EnvironmentContext.run_migrations = migrate
-main(["-c", "{ROOT / "alembic.ini"}", "upgrade", "head"])
+try:
+    main(["-c", "{ROOT / "alembic.ini"}", "upgrade", "head"])
+except Exception as error:
+    print("plain text:", error)  # hide_parameters has to work without our formatter too
+    raise
 """
     (tmp_path / "failing.py").write_text(script)
     result = _run(tmp_path, url, "failing", str(USER_ID), PERSONAL)  # not in the script: a trace shows its lines
@@ -230,6 +237,7 @@ main(["-c", "{ROOT / "alembic.ini"}", "upgrade", "head"])
     assert result.returncode != 0
     assert "NOT NULL constraint failed: feedback." in result.stderr
     assert "[SQL: INSERT INTO feedback" in result.stderr
+    assert "plain text:" in result.stdout
     assert PERSONAL not in result.stdout + result.stderr
     assert str(USER_ID) not in result.stdout + result.stderr
 
@@ -251,6 +259,8 @@ def test_alembic_says_why_it_cannot_open_the_database(tmp_path: Path) -> None:
         (TelegramNetworkError(SendMessage(chat_id=1, text="x"), "timeout"), "timeout"),
         (ConfigError("DATABASE_URL not found"), "DATABASE_URL not found"),
         (TelegramRetryAfter(SendMessage(chat_id=USER_ID, text=PERSONAL), "x", 5), "in chat <id>. Retry in 5 seconds"),
+        (aiohttp.InvalidURL(TELEGRAM_URL), "/bot<token>/sendMessage"),
+        (TelegramNetworkError(SendMessage(chat_id=1, text="x"), f"InvalidURL: {TELEGRAM_URL}"), "/bot<token>/"),
         (ValueError(PERSONAL), logs.HIDDEN),
         (KeyError(USER_ID), logs.HIDDEN),
     ],
@@ -260,6 +270,7 @@ def test_known_errors_keep_their_message_and_others_do_not(error: Exception, exp
     assert expected in message
     assert PERSONAL not in message
     assert str(USER_ID) not in message
+    assert TOKEN not in message
 
 
 def test_every_error_of_a_chain_is_safe(output: io.StringIO) -> None:
